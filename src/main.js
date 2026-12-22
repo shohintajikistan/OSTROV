@@ -91,12 +91,12 @@
     }else roofs[style===2?1:0].push(compose(x,y+h+.18*scale,z,w*1.08,.32*scale,d*1.08,rot));
     // Front facade: paired dark windows, pale surrounds and a timber entrance.
     for(const wx of [-w*.25,w*.25]){
-      const p=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(wx,y+h*.62,z+d*.505),BABYLON.Matrix.Compose(new BABYLON.Vector3(1,1,1),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,0,0)));
+      const p=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(wx,y+h*.62,z+d*.505),BABYLON.Matrix.Compose(new BABYLON.Vector3(1,1,1),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,0,z)));
       windows.push(compose(p.x,p.y,p.z,.95*scale,1.15*scale,.16*scale,rot));
       trims.push(compose(p.x,p.y,p.z+.035,.1*scale,1.38*scale,.22*scale,rot));
       trims.push(compose(p.x,p.y+ .64*scale,p.z+.035,1.12*scale,.1*scale,.22*scale,rot));
     }
-    const dp=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(0,y+.95*scale,z+d*.52),BABYLON.Matrix.Compose(new BABYLON.Vector3(1,1,1),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,0,0)));
+    const dp=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(0,y+.95*scale,z+d*.52),BABYLON.Matrix.Compose(new BABYLON.Vector3(1,1,1),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,0,z)));
     doors.push(compose(dp.x,dp.y,dp.z,.85*scale,1.9*scale,.18*scale,rot));
     porches.push(compose(x,y+.18*scale,z+d*.66,2.5*scale,.22*scale,1.8*scale,rot));
     if(rand()>.42)chimneys.push(compose(x+w*.28,y+h+.9*scale,z-d*.22,.8*scale,2*scale,.8*scale,rot));
