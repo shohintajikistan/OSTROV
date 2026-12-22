@@ -52,7 +52,7 @@
   const terrainMat=new BABYLON.PBRMaterial("island terrain material",scene);terrainMat.albedoColor=new BABYLON.Color3(1,1,1);terrainMat.roughness=1;terrainMat.vertexColor=true;terrain.material=terrainMat;terrain.isPickable=false;
   const sea=BABYLON.MeshBuilder.CreateGround("ocean",{width:2400,height:2400,subdivisions:1},scene);sea.position.y=-6;sea.material=water;sea.isPickable=false;
   // Sandy shoreline belt, kept as a simple low-cost ring.
-  const beach=BABYLON.MeshBuilder.CreateDisc("coastal sand",{radius:1,tessellation:180},scene);beach.scaling.set(442,.0,360);beach.position.y=2.2;beach.material=sand;beach.isPickable=false;
+  const beach=BABYLON.MeshBuilder.CreateDisc("coastal sand",{radius:1,tessellation:180},scene);beach.rotation.x=Math.PI/2;beach.scaling.set(442,360,1);beach.position.y=2.2;beach.material=sand;beach.isPickable=false;
 
   // Shared thin-instance helpers.
   const matrices=(mesh,items)=>{if(!items.length)return;const data=new Float32Array(items.length*16);items.forEach((m,i)=>m.copyToArray(data,i*16));mesh.thinInstanceSetBuffer("matrix",data,16,true);mesh.thinInstanceRefreshBoundingInfo(true);};
@@ -164,12 +164,15 @@
   });
 
   const quality=document.getElementById("quality"),shadowToggle=document.getElementById("shadows"),stats=document.getElementById("stats");
+  let shadowGenerator=null;
   function applyQuality(level){
     const s={low:{scale:1.7,hemi:.9,sun:.95},medium:{scale:1.35,hemi:.82,sun:1.2},high:{scale:1.05,hemi:.78,sun:1.35}}[level];
     engine.setHardwareScalingLevel(s.scale);hemi.intensity=s.hemi;sun.intensity=s.sun;scene.fogDensity=level==="low"?.0011:.00075;
+    if(shadowGenerator){shadowGenerator.dispose();shadowGenerator=null;}
+    if(shadowToggle.checked&&level!=="low"){shadowGenerator=new BABYLON.ShadowGenerator(level==="high"?1024:512,sun);shadowGenerator.useBlurExponentialShadowMap=true;shadowGenerator.blurKernel=level==="high"?12:6;shadowGenerator.addShadowCaster(player);player.receiveShadows=true;}
     stats.textContent="Режим: "+({low:"Эконом",medium:"Баланс",high:"Максимум"}[level])+" · большой остров · цель 30 FPS";
   }
-  quality.addEventListener("change",()=>applyQuality(quality.value));shadowToggle.checked=false;shadowToggle.addEventListener("change",()=>{stats.textContent=shadowToggle.checked?"Тени включены — нагрузка выше":"Тени выключены";});applyQuality("medium");
+  quality.addEventListener("change",()=>applyQuality(quality.value));shadowToggle.checked=false;shadowToggle.addEventListener("change",()=>applyQuality(quality.value));applyQuality("medium");
   document.getElementById("settingsButton").addEventListener("click",()=>document.getElementById("settings").classList.toggle("hidden"));
   document.getElementById("closeSettings").addEventListener("click",()=>document.getElementById("settings").classList.add("hidden"));
   document.getElementById("hud").classList.remove("hidden");
