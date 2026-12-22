@@ -57,7 +57,7 @@
   // Shared thin-instance helpers.
   const matrices=(mesh,items)=>{if(!items.length)return;const data=new Float32Array(items.length*16);items.forEach((m,i)=>m.copyToArray(data,i*16));mesh.thinInstanceSetBuffer("matrix",data,16,true);mesh.thinInstanceRefreshBoundingInfo(true);};
   const compose=(x,y,z,sx,sy,sz,rot=0)=>BABYLON.Matrix.Compose(new BABYLON.Vector3(sx,sy,sz),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,y,z));
-  function sharedBox(name,w,h,d,material){const m=BABYLON.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.material=material;m.isVisible=false;m.isPickable=false;return m;}
+  function sharedBox(name,w,h,d,material){const m=BABYLON.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.material=material;m.position.y=-1000;m.isVisible=false;m.isPickable=false;return m;}
   // Roads: main loop and district links, each road segment is a thin instance.
   const roadSource=sharedBox("road segment source",1,.18,1,roadMat),roadItems=[];
   function road(x1,z1,x2,z2,width=12){
@@ -70,33 +70,72 @@
   for(const path of links)road(...path[0],...path[1],10);
   matrices(roadSource,roadItems);roadSource.isVisible=true;
 
-  // Main urban district: compact blocks with small roads and varied house rows.
-  const bodySource=sharedBox("building body source",1,1,1,houseA);
-  const body2=sharedBox("building body cream source",1,1,1,houseB);
-  const body3=sharedBox("building body blue source",1,1,1,houseC);
-  const roofSource=sharedBox("building roof source",1,.32,1,roof);
-  const roofDark=sharedBox("building roof dark source",1,.32,1,roof2);
-  const bodies=[[],[],[]],roofs=[[],[]];
+  // Detailed residential districts: varied plaster houses, pitched roofs, windows, doors and porches.
+  const bodySource=sharedBox("building body source",1,1,1,houseA),body2=sharedBox("building body cream source",1,1,1,houseB),body3=sharedBox("building body blue source",1,1,1,houseC);
+  const roofSource=sharedBox("flat roof source",1,.32,1,roof),roofDark=sharedBox("flat roof dark source",1,.32,1,roof2);
+  const windowSource=sharedBox("window glass source",1,1,1,mat("window glass","#263b43",.25));
+  const doorSource=sharedBox("wooden door source",1,1,1,mat("door wood","#65432e"));
+  const trimSource=sharedBox("window trim source",1,1,1,mat("window frames","#e4d8bd"));
+  const porchSource=sharedBox("porch awning source",1,1,1,mat("porch awning","#777b70"));
+  const chimneySource=sharedBox("chimney source",1,1,1,mat("chimney brick","#875b4c"));
+  const pitchedRoofA=sharedBox("pitched roof left source",1,1,1,roof),pitchedRoofB=sharedBox("pitched roof right source",1,1,1,roof2);
+  const bodies=[[],[],[]],roofs=[[],[]],windows=[],doors=[],trims=[],porches=[],chimneys=[],slopesA=[],slopesB=[];
   let seed=49217;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-  function addHouse(x,z,scale=1,style=0,rot=0){
+  function addHouse(x,z,scale=1,style=0,rot=0,kind=0){
     const y=heightAt(x,z),w=(8+rand()*5)*scale,d=(8+rand()*5)*scale,h=(5+rand()*4)*scale;
     bodies[style].push(compose(x,y+h/2,z,w,h,d,rot));
-    roofs[style===2?1:0].push(compose(x,y+h+.18*scale,z,w*1.08,.32*scale,d*1.08,rot));
+    const pitched=kind!==1;
+    if(pitched){
+      slopesA.push(compose(x,y+h+.34*scale,z-d*.19,w*1.12,.34*scale,d*.62,rot));
+      slopesB.push(compose(x,y+h+.34*scale,z+d*.19,w*1.12,.34*scale,d*.62,rot));
+    }else roofs[style===2?1:0].push(compose(x,y+h+.18*scale,z,w*1.08,.32*scale,d*1.08,rot));
+    // Front facade: paired dark windows, pale surrounds and a timber entrance.
+    for(const wx of [-w*.25,w*.25]){
+      const p=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(wx,y+h*.62,z+d*.505),BABYLON.Matrix.Compose(new BABYLON.Vector3(1,1,1),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,0,0)));
+      windows.push(compose(p.x,p.y,p.z,.95*scale,1.15*scale,.16*scale,rot));
+      trims.push(compose(p.x,p.y,p.z+.035,.1*scale,1.38*scale,.22*scale,rot));
+      trims.push(compose(p.x,p.y+ .64*scale,p.z+.035,1.12*scale,.1*scale,.22*scale,rot));
+    }
+    const dp=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(0,y+.95*scale,z+d*.52),BABYLON.Matrix.Compose(new BABYLON.Vector3(1,1,1),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,0,0)));
+    doors.push(compose(dp.x,dp.y,dp.z,.85*scale,1.9*scale,.18*scale,rot));
+    porches.push(compose(x,y+.18*scale,z+d*.66,2.5*scale,.22*scale,1.8*scale,rot));
+    if(rand()>.42)chimneys.push(compose(x+w*.28,y+h+.9*scale,z-d*.22,.8*scale,2*scale,.8*scale,rot));
   }
-  // Dense town at the center-east.
-  for(let gx=0;gx<8;gx++)for(let gz=0;gz<7;gz++){
-    const x=65+gx*19+(gz%2)*4,z=-55+gz*19;
-    if(Math.hypot(x/430,z/350)<.85){addHouse(x,z,.9+rand()*.35,Math.floor(rand()*3),rand()*Math.PI);if(gx%2===0)road(x-8,z+9,x+8,z+9,3);}
+  // Dense town: tighter plots and a mix of one- and two-storey buildings.
+  for(let gx=0;gx<9;gx++)for(let gz=0;gz<8;gz++){
+    const x=58+gx*17+(gz%2)*3,z=-62+gz*17;
+    if(Math.hypot(x/430,z/350)<.85)addHouse(x,z,.88+rand()*.32,Math.floor(rand()*3),rand()*Math.PI,rand()>.78?1:0);
   }
-  // Villages scattered across the island.
-  const villages=[[-245,-110,5],[-250,170,7],[250,220,6],[330,-155,5],[-30,290,5],[-335,10,4]];
+  // Named-feeling outskirts: farm villages, coastal settlement and hillside homes.
+  const villages=[[-245,-110,7],[-250,170,8],[250,220,7],[330,-155,6],[-30,290,6],[-335,10,5]];
   for(const [cx,cz,count] of villages)for(let i=0;i<count;i++){
-    const a=rand()*Math.PI*2,r=8+rand()*30,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;
-    if(Math.hypot(x/430,z/350)<.88)addHouse(x,z,.85+rand()*.45,Math.floor(rand()*3),rand()*Math.PI);
+    const a=rand()*Math.PI*2,r=10+rand()*31,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;
+    if(Math.hypot(x/430,z/350)<.88)addHouse(x,z,.9+rand()*.5,Math.floor(rand()*3),rand()*Math.PI,rand()>.25?0:1);
   }
   matrices(bodySource,bodies[0]);matrices(body2,bodies[1]);matrices(body3,bodies[2]);matrices(roofSource,roofs[0]);matrices(roofDark,roofs[1]);
-  [bodySource,body2,body3,roofSource,roofDark].forEach(m=>m.isVisible=true);
+  matrices(windowSource,windows);matrices(doorSource,doors);matrices(trimSource,trims);matrices(porchSource,porches);matrices(chimneySource,chimneys);matrices(pitchedRoofA,slopesA);matrices(pitchedRoofB,slopesB);
+  [bodySource,body2,body3,roofSource,roofDark,windowSource,doorSource,trimSource,porchSource,chimneySource,pitchedRoofA,pitchedRoofB].forEach(m=>m.isVisible=true);
 
+  // Sidewalks, painted lane dashes and street lights around the town.
+  const sidewalkSource=sharedBox("sidewalk source",1,.24,1,mat("sidewalk concrete","#aaa99b"));
+  const dashSource=sharedBox("road marking source",1,.035,1,roadLine);
+  const lampPole=BABYLON.MeshBuilder.CreateCylinder("street lamp pole source",{height:1,diameter:.16,tessellation:6},scene);lampPole.material=metal;lampPole.position.y=-1000;lampPole.isVisible=false;
+  const lampHead=sharedBox("street lamp head source",1,1,1,mat("lamp housing","#343a3c"));
+  const sidewalks=[],dashes=[],lamps=[];
+  for(let i=0;i<mainRoad.length-1;i++){
+    const [x1,z1]=mainRoad[i],[x2,z2]=mainRoad[i+1],dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),ang=Math.atan2(dx,dz),mx=(x1+x2)/2,mz=(z1+z2)/2;
+    sidewalks.push(compose(mx+Math.cos(ang)*9,heightAt(mx,mz)+.48,mz-Math.sin(ang)*9,3,.24,len,ang));
+    sidewalks.push(compose(mx-Math.cos(ang)*9,heightAt(mx,mz)+.48,mz+Math.sin(ang)*9,3,.24,len,ang));
+    for(let t=0;t<len;t+=34){const q=t/len,px=x1+dx*q,pz=z1+dz*q;dashes.push(compose(px,heightAt(px,pz)+.52,pz, .35,.035,5,ang));}
+  }
+  for(let i=0;i<32;i++){
+    const x=55+(i%8)*24,z=-75+Math.floor(i/8)*42,y=heightAt(x,z);
+    lamps.push(compose(x+11,y+5,z, .16,10,.16)); 
+  }
+  matrices(sidewalkSource,sidewalks);matrices(dashSource,dashes);matrices(lampPole,lamps);
+  const lampHeads=lamps.map((m,i)=>{const x=55+(i%8)*24+11,z=-75+Math.floor(i/8)*42;return compose(x,heightAt(x,z)+10,z,1.1,.35,.6);});
+  matrices(lampHead,lampHeads);
+  [sidewalkSource,dashSource,lampPole,lampHead].forEach(m=>m.isVisible=true);
   // Industrial zone with warehouses and tanks.
   const warehouse=sharedBox("warehouse source",1,1,1,metal),warehouseItems=[];
   for(let i=0;i<8;i++){const x=-265+(i%4)*24,z=-15+Math.floor(i/4)*28,y=heightAt(x,z);warehouseItems.push(compose(x,y+5,z,19,10,22,(i%2)*.08));}
