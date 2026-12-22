@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#071b2b">
+  <title>OSTROV — Island World</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="loading" class="overlay"><div class="brand">OSTROV</div><div class="loading-line"><span></span></div><div class="loading-caption">Создаём остров…</div></div>
+  <div id="hud" class="hud hidden">
+    <div class="topbar"><div class="logo">OSTROV</div><button id="settingsButton" class="glass">⚙ Графика</button></div>
+    <div class="hint">Проведи пальцем по экрану, чтобы осмотреть остров</div>
+    <div id="settings" class="settings glass hidden">
+      <div class="settings-title">Настройки графики <button id="closeSettings" aria-label="Закрыть">✕</button></div>
+      <label>Качество
+        <select id="quality">
+          <option value="low">Эконом</option><option value="medium" selected>Баланс</option><option value="high">Максимум</option>
+        </select>
+      </label>
+      <label class="check"><input id="shadows" type="checkbox" checked> Динамические тени</label>
+      <label class="check"><input id="wind" type="checkbox" checked> Движение деревьев</label>
+      <div class="stats" id="stats">Подготовка…</div>
+      <p class="settings-note">Можно менять прямо во время игры. Если телефон нагревается, выбери «Эконом».</p>
+    </div>
+    <div id="joystick" class="joystick"><div id="stick"></div></div>
+    <div class="look-hint">Управление: левый круг — движение · правая часть экрана — обзор</div>
+  </div>
+  <script src="./src/main.js"></script>
+</body>
+</html>
