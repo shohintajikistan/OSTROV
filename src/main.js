@@ -1,203 +1,179 @@
 (() => {
   "use strict";
-  const canvas = document.getElementById("game");
-  const engine = new BABYLON.Engine(canvas, true, {
-    preserveDrawingBuffer: false, stencil: false, disableWebGL2Support: false,
-    powerPreference: "high-performance", adaptToDeviceRatio: true
-  });
-  engine.setHardwareScalingLevel(Math.max(1, window.devicePixelRatio > 1.5 ? 1.35 : 1));
-  const scene = new BABYLON.Scene(engine);
-  scene.clearColor = new BABYLON.Color4(0.48,0.75,0.88,1);
-  scene.skipPointerMovePicking = true;
-  scene.imageProcessingConfiguration.toneMappingEnabled = true;
-  scene.imageProcessingConfiguration.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-  scene.imageProcessingConfiguration.exposure = 1.05;
-  scene.imageProcessingConfiguration.contrast = 1.12;
-  scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-  scene.fogColor = new BABYLON.Color3(0.62,0.79,0.86);
-  scene.fogDensity = 0.0018;
+  const canvas=document.getElementById("game");
+  const engine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:false,powerPreference:"high-performance",adaptToDeviceRatio:true});
+  engine.setHardwareScalingLevel(Math.max(1,window.devicePixelRatio>1.5?1.35:1));
+  const scene=new BABYLON.Scene(engine);
+  scene.clearColor=new BABYLON.Color4(.48,.75,.88,1);
+  scene.skipPointerMovePicking=true;
+  scene.imageProcessingConfiguration.toneMappingEnabled=true;
+  scene.imageProcessingConfiguration.toneMappingType=BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
+  scene.imageProcessingConfiguration.exposure=1.05;scene.imageProcessingConfiguration.contrast=1.1;
+  scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;scene.fogColor=new BABYLON.Color3(.62,.79,.86);scene.fogDensity=.00075;
 
-  const camera = new BABYLON.ArcRotateCamera("camera", -Math.PI/2, 1.08, 52, new BABYLON.Vector3(0,4,0), scene);
-  camera.lowerRadiusLimit = 18; camera.upperRadiusLimit = 90;
-  camera.lowerBetaLimit = 0.35; camera.upperBetaLimit = 1.48;
-  camera.wheelPrecision = 45; camera.panningSensibility = 0;
-  camera.attachControl(canvas, true);
+  const camera=new BABYLON.ArcRotateCamera("camera",-Math.PI/2,1.12,115,new BABYLON.Vector3(0,5,0),scene);
+  camera.lowerRadiusLimit=22;camera.upperRadiusLimit=360;camera.lowerBetaLimit=.25;camera.upperBetaLimit=1.48;
+  camera.wheelPrecision=38;camera.panningSensibility=0;camera.attachControl(canvas,true);
   camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
+  const hemi=new BABYLON.HemisphericLight("skyLight",new BABYLON.Vector3(0,1,0),scene);hemi.intensity=.82;
+  const sun=new BABYLON.DirectionalLight("sun",new BABYLON.Vector3(-.55,-1,-.35),scene);sun.position=new BABYLON.Vector3(280,420,220);sun.intensity=1.25;
 
-  const hemi = new BABYLON.HemisphericLight("skyLight", new BABYLON.Vector3(0,1,0), scene);
-  hemi.intensity = 0.78;
-  const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.55,-1,-0.35), scene);
-  sun.position = new BABYLON.Vector3(45,70,35); sun.intensity = 1.25;
+  const mat=(name,color,rough=1)=>{const m=new BABYLON.PBRMaterial(name,scene);m.albedoColor=BABYLON.Color3.FromHexString(color);m.roughness=rough;m.metallic=0;return m;};
+  const sand=mat("pale beaches","#d8c18d"),rock=mat("mountain stone","#777d79"),roadMat=mat("asphalt roads","#343b3d"),roadLine=mat("road markings","#d7d2b8");
+  const water=mat("deep sea","#167f9b",.22);water.alpha=.94;water.backFaceCulling=false;
+  const grass=mat("grass","#66834a"),forest=mat("forest green","#285c39"),trunkMat=mat("tree bark","#68472e");
+  const houseA=mat("house plaster","#c9b99a"),houseB=mat("house cream","#d7d0b9"),houseC=mat("house faded blue","#899b9c"),roof=mat("terracotta roof","#8c5140"),roof2=mat("dark roof","#596267"),concrete=mat("concrete","#858783"),metal=mat("hangar metal","#64747a");
 
-  const mat = (name, color, roughness=1) => {
-    const m = new BABYLON.PBRMaterial(name,scene);
-    m.albedoColor = BABYLON.Color3.FromHexString(color); m.roughness=roughness; m.metallic=0;
-    return m;
-  };
-  const grassMat=mat("island grass","#477b48");
-  const sandMat=mat("warm beach sand","#d9c18a");
-  const rockMat=mat("mountain stone","#777d79");
-  const darkRock=mat("dark rock","#4e5b59");
-  const trunkMat=mat("tree trunk","#68472e");
-  const leafMat=mat("tropical leaves","#286b45");
-  const leafLight=mat("sunlit leaves","#4c9255");
-  const waterMat=mat("ocean","#167f9b",0.24);
-  waterMat.alpha=0.91; waterMat.backFaceCulling=false;
-
-  const islandRadius=68;
+  // Large irregular island. The terrain is one mesh to keep draw calls low.
+  const WORLD=920,HALF=WORLD/2;
+  function coastRadius(a){return 1+.055*Math.sin(a*3+.6)+.035*Math.cos(a*5-1.2)+.018*Math.sin(a*9);}
   function heightAt(x,z){
-    const r=Math.sqrt(x*x+z*z);
-    const edge=Math.max(0,1-r/islandRadius);
-    const hills=Math.sin(x*.075)*2.5+Math.cos(z*.09)*2.1+Math.sin((x+z)*.045)*2;
-    const peak=Math.max(0,1-Math.sqrt((x-8)**2+(z+4)**2)/32);
-    return r<islandRadius ? 1.2+edge*edge*13+hills*edge+peak*peak*25 : -2;
+    const nx=x/430,nz=z/350,a=Math.atan2(nz,nx),r=Math.sqrt(nx*nx+nz*nz)/coastRadius(a);
+    if(r>1)return -8;
+    const edge=Math.max(0,1-r);
+    const ridge=Math.max(0,1-Math.hypot(x-55,z+30)/205);
+    const hills=5*Math.sin(x*.018)*Math.cos(z*.021)+3*Math.sin((x+z)*.012);
+    const mountain=58*ridge*ridge;
+    const north=13*Math.max(0,Math.sin(z*.004));
+    return 2+edge*edge*30+hills*edge+mountain+north*edge;
   }
-  // Procedural island mesh: one terrain draw call, with height-dependent colors.
-  const N=112, size=145, positions=[], indices=[], colors=[], uvs=[];
-  for(let iz=0;iz<=N;iz++) for(let ix=0;ix<=N;ix++){
-    const x=(ix/N-.5)*size, z=(iz/N-.5)*size, r=Math.hypot(x,z);
-    const y=heightAt(x,z);
-    positions.push(x,y,z); uvs.push(ix/N*8,iz/N*8);
+  const N=174,positions=[],indices=[],colors=[],uvs=[];
+  for(let iz=0;iz<=N;iz++)for(let ix=0;ix<=N;ix++){
+    const x=(ix/N-.5)*WORLD,z=(iz/N-.5)*WORLD,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
+    const y=heightAt(x,z);positions.push(x,y,z);uvs.push(ix/N*16,iz/N*16);
     let c;
-    if(r>islandRadius-7 && r<islandRadius+2) c=[.78,.68,.46,1];
-    else if(y>17)c=[.38,.39,.36,1];
-    else if(y>8)c=[.30,.43,.29,1];
-    else c=[.25,.43,.25,1];
+    if(r>.91)c=[.76,.67,.48,1];else if(y>42)c=[.40,.41,.39,1];else if(y>24)c=[.35,.43,.31,1];else if(y>9)c=[.35,.48,.29,1];else c=[.32,.48,.27,1];
     colors.push(...c);
   }
-  for(let z=0;z<N;z++) for(let x=0;x<N;x++){
-    const a=z*(N+1)+x,b=a+1,c=a+N+1,d=c+1;
-    indices.push(a,c,b,b,c,d);
+  for(let z=0;z<N;z++)for(let x=0;x<N;x++){const a=z*(N+1)+x,b=a+1,c=a+N+1,d=c+1;indices.push(a,c,b,b,c,d);}
+  const terrain=new BABYLON.Mesh("OSTROV island terrain",scene),vd=new BABYLON.VertexData();
+  vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.uvs=uvs;vd.normals=[];vd.applyToMesh(terrain,true);
+  BABYLON.VertexData.ComputeNormals(positions,indices,vd.normals);terrain.updateVerticesData(BABYLON.VertexBuffer.NormalKind,vd.normals);
+  const terrainMat=new BABYLON.PBRMaterial("island terrain material",scene);terrainMat.albedoColor=new BABYLON.Color3(1,1,1);terrainMat.roughness=1;terrainMat.vertexColor=true;terrain.material=terrainMat;terrain.isPickable=false;
+  const sea=BABYLON.MeshBuilder.CreateGround("ocean",{width:2400,height:2400,subdivisions:1},scene);sea.position.y=-6;sea.material=water;sea.isPickable=false;
+  // Sandy shoreline belt, kept as a simple low-cost ring.
+  const beach=BABYLON.MeshBuilder.CreateDisc("coastal sand",{radius:1,tessellation:180},scene);beach.scaling.set(442,.0,360);beach.position.y=2.2;beach.material=sand;beach.isPickable=false;
+
+  // Shared thin-instance helpers.
+  const matrices=(mesh,items)=>{if(!items.length)return;const data=new Float32Array(items.length*16);items.forEach((m,i)=>m.copyToArray(data,i*16));mesh.thinInstanceSetBuffer("matrix",data,16,true);mesh.thinInstanceRefreshBoundingInfo(true);};
+  const compose=(x,y,z,sx,sy,sz,rot=0)=>BABYLON.Matrix.Compose(new BABYLON.Vector3(sx,sy,sz),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,y,z));
+  function sharedBox(name,w,h,d,material){const m=BABYLON.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.material=material;m.isVisible=false;m.isPickable=false;return m;}
+  // Roads: main loop and district links, each road segment is a thin instance.
+  const roadSource=sharedBox("road segment source",1,.18,1,roadMat),roadItems=[];
+  function road(x1,z1,x2,z2,width=12){
+    const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),angle=Math.atan2(dx,dz),mx=(x1+x2)/2,mz=(z1+z2)/2;
+    roadItems.push(compose(mx,heightAt(mx,mz)+.35,mz,width,.18,len,angle));
   }
-  const terrain=new BABYLON.Mesh("island terrain",scene);
-  const vd=new BABYLON.VertexData(); vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.uvs=uvs;vd.normals=[];
-  vd.applyToMesh(terrain,true); BABYLON.VertexData.ComputeNormals(positions,indices,vd.normals);terrain.updateVerticesData(BABYLON.VertexBuffer.NormalKind,vd.normals);
-  const terrainMat=new BABYLON.PBRMaterial("terrain material",scene);
-  terrainMat.albedoColor=new BABYLON.Color3(1,1,1);terrainMat.roughness=1;terrainMat.vertexColor=true;terrain.material=terrainMat;
-  terrain.isPickable=false;
+  const mainRoad=[[-360,-30],[-260,-80],[-140,-95],[0,-80],[130,-110],[265,-70],[350,5],[280,120],[145,175],[0,195],[-150,155],[-280,90],[-360,-30]];
+  for(let i=0;i<mainRoad.length-1;i++)road(...mainRoad[i],...mainRoad[i+1],15);
+  const links=[[[-180,-40],[-170,-180]],[[0,-80],[0,-250]],[[130,-110],[210,-230]],[[265,-70],[350,-150]],[[-150,155],[-230,250]],[[145,175],[210,285]],[[-280,90],[-360,190]],[[0,195],[0,310]]];
+  for(const path of links)road(...path[0],...path[1],10);
+  matrices(roadSource,roadItems);roadSource.isVisible=true;
 
-  // Sandy coves around the shoreline.
-  const beach=BABYLON.MeshBuilder.CreateDisc("beach ring",{radius:58,tessellation:128},scene);
-  beach.rotation.x=Math.PI/2;beach.position.y=1.28;beach.scaling.y=.78;beach.material=sandMat;beach.isPickable=false;
-
-  // Ocean is a single large surface; subtle animation avoids expensive real-time water reflections.
-  const ocean=BABYLON.MeshBuilder.CreateGround("ocean",{width:1200,height:1200,subdivisions:1},scene);
-  ocean.position.y=-1.25;ocean.material=waterMat;ocean.isPickable=false;
-
-  // A few exposed rock formations near the central ridge.
-  for(let i=0;i<18;i++){
-    const a=i*2.399, r=8+(i%6)*3, x=8+Math.cos(a)*r,z=-4+Math.sin(a)*r;
-    const rock=BABYLON.MeshBuilder.CreatePolyhedron("ridge rock",{type:1,size:2.2+(i%3)*1.2},scene);
-    rock.position.set(x,heightAt(x,z)+.7,z);rock.rotation.set(i*.31,i*.73,i*.19);rock.scaling.y=1.4;rock.material=i%3?rockMat:darkRock;rock.isPickable=false;
+  // Main urban district: compact blocks with small roads and varied house rows.
+  const bodySource=sharedBox("building body source",1,1,1,houseA);
+  const body2=sharedBox("building body cream source",1,1,1,houseB);
+  const body3=sharedBox("building body blue source",1,1,1,houseC);
+  const roofSource=sharedBox("building roof source",1,.32,1,roof);
+  const roofDark=sharedBox("building roof dark source",1,.32,1,roof2);
+  const bodies=[[],[],[]],roofs=[[],[]];
+  let seed=49217;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  function addHouse(x,z,scale=1,style=0,rot=0){
+    const y=heightAt(x,z),w=(8+rand()*5)*scale,d=(8+rand()*5)*scale,h=(5+rand()*4)*scale;
+    bodies[style].push(compose(x,y+h/2,z,w,h,d,rot));
+    roofs[style===2?1:0].push(compose(x,y+h+.18*scale,z,w*1.08,.32*scale,d*1.08,rot));
   }
+  // Dense town at the center-east.
+  for(let gx=0;gx<8;gx++)for(let gz=0;gz<7;gz++){
+    const x=65+gx*19+(gz%2)*4,z=-55+gz*19;
+    if(Math.hypot(x/430,z/350)<.85){addHouse(x,z,.9+rand()*.35,Math.floor(rand()*3),rand()*Math.PI);if(gx%2===0)road(x-8,z+9,x+8,z+9,3);}
+  }
+  // Villages scattered across the island.
+  const villages=[[-245,-110,5],[-250,170,7],[250,220,6],[330,-155,5],[-30,290,5],[-335,10,4]];
+  for(const [cx,cz,count] of villages)for(let i=0;i<count;i++){
+    const a=rand()*Math.PI*2,r=8+rand()*30,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;
+    if(Math.hypot(x/430,z/350)<.88)addHouse(x,z,.85+rand()*.45,Math.floor(rand()*3),rand()*Math.PI);
+  }
+  matrices(bodySource,bodies[0]);matrices(body2,bodies[1]);matrices(body3,bodies[2]);matrices(roofSource,roofs[0]);matrices(roofDark,roofs[1]);
+  [bodySource,body2,body3,roofSource,roofDark].forEach(m=>m.isVisible=true);
 
-  // Shared tree geometry + thin instances: hundreds of trees, only a few draw calls.
-  const trunk=BABYLON.MeshBuilder.CreateCylinder("tree trunk source",{height:4.4,diameterTop:.28,diameterBottom:.55,tessellation:6},scene);
-  trunk.material=trunkMat; trunk.isVisible=false;
-  const crown=BABYLON.MeshBuilder.CreateSphere("tree crown source",{diameter:4.2,segments:5},scene);
-  crown.material=leafMat;crown.isVisible=false;
-  const crown2=BABYLON.MeshBuilder.CreateSphere("tree crown light source",{diameter:2.7,segments:5},scene);
-  crown2.material=leafLight;crown2.isVisible=false;
-  const matrices=(mesh,items)=>{const data=new Float32Array(items.length*16);items.forEach((m,i)=>m.copyToArray(data,i*16));mesh.thinInstanceSetBuffer("matrix",data,16,true);};
+  // Industrial zone with warehouses and tanks.
+  const warehouse=sharedBox("warehouse source",1,1,1,metal),warehouseItems=[];
+  for(let i=0;i<8;i++){const x=-265+(i%4)*24,z=-15+Math.floor(i/4)*28,y=heightAt(x,z);warehouseItems.push(compose(x,y+5,z,19,10,22,(i%2)*.08));}
+  matrices(warehouse,warehouseItems);warehouse.isVisible=true;
+  const tankMat=mat("fuel tank","#a7aaa2"),tank=BABYLON.MeshBuilder.CreateCylinder("tank source",{height:1,diameter:1,tessellation:12},scene);tank.material=tankMat;tank.isVisible=false;
+  const tankItems=[];for(let i=0;i<5;i++)tankItems.push(compose(-315+i*12,heightAt(-315+i*12,55)+5,55,6,10,6));matrices(tank,tankItems);tank.isVisible=true;
+
+  // Airfield on the southern plain: runway, taxiway and hangars.
+  function flatRect(name,x,z,w,d,y,material){const m=BABYLON.MeshBuilder.CreateGround(name,{width:w,height:d,subdivisions:1},scene);m.position.set(x,y,z);m.material=material;m.isPickable=false;return m;}
+  flatRect("airport runway",110,285,230,24,heightAt(110,285)+.55,roadMat);
+  flatRect("airport taxiway",110,263,100,8,heightAt(110,263)+.58,concrete);
+  const hangar=sharedBox("airport hangar source",1,1,1,metal),hangars=[];
+  for(let i=0;i<3;i++)hangars.push(compose(35+i*38,heightAt(35+i*38,245)+6,245,28,12,24,0));
+  matrices(hangar,hangars);hangar.isVisible=true;
+  const terminal=sharedBox("airport terminal source",1,1,1,houseB);matrices(terminal,[compose(150,heightAt(150,245)+5,245,42,10,20)]);terminal.isVisible=true;
+
+  // Military compound in the west: barracks, watchtowers and perimeter.
+  const baseBody=sharedBox("military barracks source",1,1,1,concrete),baseItems=[];
+  for(let i=0;i<5;i++)baseItems.push(compose(-340+i*17,heightAt(-340+i*17,-210)+3,-210,13,6,10));
+  matrices(baseBody,baseItems);baseBody.isVisible=true;
+  const tower=BABYLON.MeshBuilder.CreateCylinder("watchtower source",{height:1,diameter:1,tessellation:8},scene);tower.material=metal;tower.isVisible=false;
+  const towers=[];for(const [x,z] of [[-385,-250],[-285,-250],[-385,-165],[-285,-165]])towers.push(compose(x,heightAt(x,z)+7,z,3,14,3));matrices(tower,towers);tower.isVisible=true;
+
+  // Port on the eastern coast.
+  flatRect("port apron",365,45,80,55,heightAt(365,45)+.4,concrete);
+  const pier=sharedBox("port pier source",1,1,1,concrete);matrices(pier,[compose(405,heightAt(405,45)+1,45,45,2,12),compose(425,heightAt(425,45)+1,68,12,2,35)]);pier.isVisible=true;
+  const crane=BABYLON.MeshBuilder.CreateBox("port crane source",{width:1,height:1,depth:1},scene);crane.material=metal;crane.isVisible=false;
+  matrices(crane,[compose(370,heightAt(370,35)+12,35,3,24,3),compose(370,heightAt(370,35)+23,43,24,2,3),compose(380,heightAt(380,35)+12,43,2,22,2)]);crane.isVisible=true;
+
+  // Forests around the hills; one shared tree set with thin instances.
+  const trunk=BABYLON.MeshBuilder.CreateCylinder("tree trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene);trunk.material=trunkMat;trunk.isVisible=false;
+  const crown=BABYLON.MeshBuilder.CreateSphere("tree crown source",{diameter:5,segments:5},scene);crown.material=forest;crown.isVisible=false;
+  const crown2=BABYLON.MeshBuilder.CreateSphere("tree crown highlight source",{diameter:3.2,segments:5},scene);crown2.material=grass;crown2.isVisible=false;
   const trunkM=[],crownM=[],crown2M=[];
-  let seed=9127;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-  for(let i=0;i<430;i++){
-    const x=(rand()-.5)*112,z=(rand()-.5)*112,r=Math.hypot(x,z);
-    if(r>53||r<15)continue;
-    const y=heightAt(x,z);
-    if(y>21)continue;
-    const scale=.72+rand()*.62, rot=rand()*Math.PI*2;
-    const base=BABYLON.Matrix.Compose(new BABYLON.Vector3(scale,scale,scale),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,y+2.1*scale,z));
-    trunkM.push(base);
-    const crownMat=BABYLON.Matrix.Compose(new BABYLON.Vector3(scale,scale,scale),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,y+4.25*scale,z));
-    crownM.push(crownMat);
-    const topMat=BABYLON.Matrix.Compose(new BABYLON.Vector3(scale*.72,scale*.72,scale*.72),BABYLON.Quaternion.RotationYawPitchRoll(rot+.4,0,0),new BABYLON.Vector3(x+.35*scale,y+5.05*scale,z));
-    crown2M.push(topMat);
+  for(let i=0;i<1550;i++){
+    const x=(rand()-.5)*820,z=(rand()-.5)*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
+    if(r>.91||r<.40|| (x>40&&x<245&&z>-145&&z<30))continue;
+    const y=heightAt(x,z);if(y<1||y>57)continue;
+    const s=.65+rand()*.65,rot=rand()*Math.PI*2;
+    trunkM.push(compose(x,y+2.4*s,z,s,s,s,rot));
+    crownM.push(compose(x,y+5*s,z,s,s,s,rot));
+    crown2M.push(compose(x+.4*s,y+6*s,z,s*.7,s*.7,s*.7,rot+.4));
   }
-  matrices(trunk,trunkM);matrices(crown,crownM);matrices(crown2,crown2M);
-  trunk.isVisible=true;crown.isVisible=true;crown2.isVisible=true;
-  trunk.thinInstanceRefreshBoundingInfo(true);crown.thinInstanceRefreshBoundingInfo(true);crown2.thinInstanceRefreshBoundingInfo(true);
+  matrices(trunk,trunkM);matrices(crown,crownM);matrices(crown2,crown2M);trunk.isVisible=true;crown.isVisible=true;crown2.isVisible=true;
 
-  // Character placeholder and third-person follow.
-  const player=BABYLON.MeshBuilder.CreateCapsule("explorer",{height:2.2,radius:.48},scene);
-  const playerMat=mat("explorer outfit","#e7e4d6");player.material=playerMat;
-  const head=BABYLON.MeshBuilder.CreateSphere("explorer head",{diameter:0.72,segments:8},scene);
-  head.position.y=1.35;head.parent=player;head.material=mat("skin","#c99570");
-  player.position.set(0,heightAt(0,0)+1.15,22);
-  camera.target=player.position.clone().add(new BABYLON.Vector3(0,2,0));
-  camera.radius=25;camera.alpha=-Math.PI/2;
+  // Player placeholder and follow camera.
+  const player=BABYLON.MeshBuilder.CreateCapsule("explorer",{height:2.2,radius:.48},scene);player.material=mat("explorer outfit","#e7e4d6");
+  const head=BABYLON.MeshBuilder.CreateSphere("explorer head",{diameter:.72,segments:8},scene);head.position.y=1.35;head.parent=player;head.material=mat("skin","#c99570");
+  player.position.set(0,heightAt(0,0)+1.15,-80);camera.target=player.position.clone().add(new BABYLON.Vector3(0,2,0));camera.radius=95;camera.alpha=-Math.PI/2;
 
-  // Mobile joystick and pointer-look controls.
-  const joystick=document.getElementById("joystick"),stick=document.getElementById("stick");
-  const input={x:0,y:0};let joyPointer=null;
-  function joyMove(e){
-    const rect=joystick.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
-    let dx=e.clientX-cx,dy=e.clientY-cy;const max=34,len=Math.hypot(dx,dy)||1;
-    if(len>max){dx=dx/len*max;dy=dy/len*max;}
-    stick.style.transform=`translate(${dx}px,${dy}px)`;
-    input.x=dx/max;input.y=dy/max;
-  }
+  // Touch controls.
+  const joystick=document.getElementById("joystick"),stick=document.getElementById("stick"),input={x:0,y:0};let joyPointer=null;
+  function joyMove(e){const r=joystick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,max=34,len=Math.hypot(dx,dy)||1;if(len>max){dx=dx/len*max;dy=dy/len*max;}stick.style.transform="translate("+dx+"px,"+dy+"px)";input.x=dx/max;input.y=dy/max;}
   joystick.addEventListener("pointerdown",e=>{joyPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);joyMove(e);});
   joystick.addEventListener("pointermove",e=>{if(e.pointerId===joyPointer)joyMove(e);});
   const joyEnd=e=>{if(e.pointerId===joyPointer){joyPointer=null;input.x=0;input.y=0;stick.style.transform="";}};
   joystick.addEventListener("pointerup",joyEnd);joystick.addEventListener("pointercancel",joyEnd);
   const keys={};window.addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
-  let last=performance.now();
   scene.onBeforeRenderObservable.add(()=>{
-    const dt=Math.min(engine.getDeltaTime()/1000,.04);
-    const forward=(input.y*-1)+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
-    const side=input.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
-    if(Math.abs(forward)+Math.abs(side)>.02){
-      const fwd=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha));
-      const right=new BABYLON.Vector3(fwd.z,0,-fwd.x);
-      const move=fwd.scale(forward).add(right.scale(side));move.normalize();
-      player.position.addInPlace(move.scale(8*dt));
-      player.position.x=BABYLON.Scalar.Clamp(player.position.x,-49,49);
-      player.position.z=BABYLON.Scalar.Clamp(player.position.z,-49,49);
-      player.position.y=heightAt(player.position.x,player.position.z)+1.15;
-      player.rotation.y=Math.atan2(move.x,move.z);
-    }
-    camera.target=BABYLON.Vector3.Lerp(camera.target,player.position.add(new BABYLON.Vector3(0,2,0)),Math.min(1,dt*5));
-    const t=performance.now()*.001;
-    if(document.getElementById("wind").checked){
-      // Small shared sway for tree crowns, avoiding per-tree animation work.
-      crown.rotation.z=Math.sin(t*.7)*.012;crown2.rotation.z=Math.sin(t*.7+.4)*.018;
-    }
-    waterMat.albedoColor.set(.045+.015*Math.sin(t*.3),.28+.025*Math.sin(t*.25),.34+.025*Math.sin(t*.2));
+    const dt=Math.min(engine.getDeltaTime()/1000,.04),forward=input.y*-1+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=input.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+    if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(17*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);player.position.y=heightAt(player.position.x,player.position.z)+1.15;player.rotation.y=Math.atan2(move.x,move.z);}
+    camera.target=BABYLON.Vector3.Lerp(camera.target,player.position.add(new BABYLON.Vector3(0,2,0)),Math.min(1,dt*4));
+    const t=performance.now()*.001;if(document.getElementById("wind").checked){crown.rotation.z=Math.sin(t*.7)*.012;crown2.rotation.z=Math.sin(t*.7+.4)*.016;}
+    water.albedoColor.set(.045+.015*Math.sin(t*.3),.28+.025*Math.sin(t*.25),.34+.025*Math.sin(t*.2));
   });
 
   const quality=document.getElementById("quality"),shadowToggle=document.getElementById("shadows"),stats=document.getElementById("stats");
-  let shadowGenerator=null;
   function applyQuality(level){
-    const settings={
-      low:{scale:1.65,trees:0,hemi:.9,sun:.95},
-      medium:{scale:1.25,trees:0,hemi:.78,sun:1.25},
-      high:{scale:1,trees:0,hemi:.78,sun:1.35}
-    }[level];
-    engine.setHardwareScalingLevel(settings.scale);
-    hemi.intensity=settings.hemi;sun.intensity=settings.sun;
-    scene.fogDensity=level==="low"?.0024:.0018;
-    if(shadowGenerator){shadowGenerator.dispose();shadowGenerator=null;}
-    if(shadowToggle.checked&&level!=="low"){
-      shadowGenerator=new BABYLON.ShadowGenerator(level==="high"?1024:512,sun);
-      shadowGenerator.useBlurExponentialShadowMap=true;shadowGenerator.blurKernel=level==="high"?16:8;
-      // Terrain/trees/player are intentionally not all shadow casters to keep mobile GPU cost bounded.
-      player.receiveShadows=true;
-    }
-    stats.textContent="Режим: "+({low:"Эконом",medium:"Баланс",high:"Максимум"}[level])+" · ориентир 30 FPS";
+    const s={low:{scale:1.7,hemi:.9,sun:.95},medium:{scale:1.35,hemi:.82,sun:1.2},high:{scale:1.05,hemi:.78,sun:1.35}}[level];
+    engine.setHardwareScalingLevel(s.scale);hemi.intensity=s.hemi;sun.intensity=s.sun;scene.fogDensity=level==="low"?.0011:.00075;
+    stats.textContent="Режим: "+({low:"Эконом",medium:"Баланс",high:"Максимум"}[level])+" · большой остров · цель 30 FPS";
   }
-  quality.addEventListener("change",()=>applyQuality(quality.value));
-  shadowToggle.addEventListener("change",()=>applyQuality(quality.value));
-  applyQuality("medium");
-
+  quality.addEventListener("change",()=>applyQuality(quality.value));shadowToggle.checked=false;shadowToggle.addEventListener("change",()=>{stats.textContent=shadowToggle.checked?"Тени включены — нагрузка выше":"Тени выключены";});applyQuality("medium");
   document.getElementById("settingsButton").addEventListener("click",()=>document.getElementById("settings").classList.toggle("hidden"));
   document.getElementById("closeSettings").addEventListener("click",()=>document.getElementById("settings").classList.add("hidden"));
   document.getElementById("hud").classList.remove("hidden");
-  scene.executeWhenReady(()=>{
-    document.getElementById("loading").classList.add("done");
-    setTimeout(()=>document.getElementById("loading").remove(),600);
-  });
-  engine.runRenderLoop(()=>scene.render());
-  window.addEventListener("resize",()=>engine.resize());
+  scene.executeWhenReady(()=>{document.getElementById("loading").classList.add("done");setTimeout(()=>document.getElementById("loading").remove(),600);});
+  engine.runRenderLoop(()=>scene.render());window.addEventListener("resize",()=>engine.resize());
   document.addEventListener("visibilitychange",()=>{if(document.hidden)engine.stopRenderLoop();else engine.runRenderLoop(()=>scene.render());});
 })();
