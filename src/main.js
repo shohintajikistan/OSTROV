@@ -57,6 +57,7 @@
   // Shared thin-instance helpers.
   const matrices=(mesh,items)=>{if(!items.length)return;const data=new Float32Array(items.length*16);items.forEach((m,i)=>m.copyToArray(data,i*16));mesh.thinInstanceSetBuffer("matrix",data,16,true);mesh.thinInstanceRefreshBoundingInfo(true);};
   const compose=(x,y,z,sx,sy,sz,rot=0)=>BABYLON.Matrix.Compose(new BABYLON.Vector3(sx,sy,sz),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,y,z));
+  const composeTilt=(x,y,z,sx,sy,sz,yaw,pitch)=>BABYLON.Matrix.Compose(new BABYLON.Vector3(sx,sy,sz),BABYLON.Quaternion.RotationYawPitchRoll(yaw,pitch,0),new BABYLON.Vector3(x,y,z));
   function sharedBox(name,w,h,d,material){const m=BABYLON.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.material=material;m.position.y=-1000;m.isVisible=false;m.isPickable=false;return m;}
   // Roads: main loop and district links, each road segment is a thin instance.
   const roadSource=sharedBox("road segment source",1,.18,1,roadMat),roadItems=[];
@@ -86,8 +87,8 @@
     bodies[style].push(compose(x,y+h/2,z,w,h,d,rot));
     const pitched=kind!==1;
     if(pitched){
-      slopesA.push(compose(x,y+h+.34*scale,z-d*.19,w*1.12,.34*scale,d*.62,rot));
-      slopesB.push(compose(x,y+h+.34*scale,z+d*.19,w*1.12,.34*scale,d*.62,rot));
+      slopesA.push(composeTilt(x,y+h+.34*scale,z-d*.19,w*1.12,.34*scale,d*.62,rot,-.55));
+      slopesB.push(composeTilt(x,y+h+.34*scale,z+d*.19,w*1.12,.34*scale,d*.62,rot,.55));
     }else roofs[style===2?1:0].push(compose(x,y+h+.18*scale,z,w*1.08,.32*scale,d*1.08,rot));
     // Front facade: paired dark windows, pale surrounds and a timber entrance.
     for(const wx of [-w*.25,w*.25]){
