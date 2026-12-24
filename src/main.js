@@ -27,6 +27,15 @@
   // Large irregular island. The terrain is one mesh to keep draw calls low.
   const WORLD=920,HALF=WORLD/2;
   function coastRadius(a){return 1+.055*Math.sin(a*3+.6)+.035*Math.cos(a*5-1.2)+.018*Math.sin(a*9);}
+  // Main river corridor: an original winding landmark that divides the island into regions.
+  const riverPath=[[-210,-320],[-188,-245],[-158,-175],[-126,-105],[-94,-35],[-60,40],[-25,112],[12,185],[48,260],[72,325]];
+  function segmentDistance(px,pz,a,b){
+    const dx=b[0]-a[0],dz=b[1]-a[1],t=BABYLON.Scalar.Clamp(((px-a[0])*dx+(pz-a[1])*dz)/(dx*dx+dz*dz),0,1);
+    return Math.hypot(px-(a[0]+dx*t),pz-(a[1]+dz*t));
+  }
+  function riverDistance(x,z){
+    let d=1e9;for(let i=0;i<riverPath.length-1;i++)d=Math.min(d,segmentDistance(x,z,riverPath[i],riverPath[i+1]));return d;
+  }
   function heightAt(x,z){
     const nx=x/430,nz=z/350,a=Math.atan2(nz,nx),r=Math.sqrt(nx*nx+nz*nz)/coastRadius(a);
     if(r>1)return -8;
@@ -35,7 +44,7 @@
     const hills=5*Math.sin(x*.018)*Math.cos(z*.021)+3*Math.sin((x+z)*.012);
     const mountain=58*ridge*ridge;
     const north=13*Math.max(0,Math.sin(z*.004));
-    return 2+edge*edge*30+hills*edge+mountain+north*edge;
+    const riverCut=Math.max(0,1-riverDistance(x,z)/22)*3.2;\n    return 2+edge*edge*30+hills*edge+mountain+north*edge-riverCut;
   }
   const N=174,positions=[],indices=[],colors=[],uvs=[];
   for(let iz=0;iz<=N;iz++)for(let ix=0;ix<=N;ix++){
@@ -165,6 +174,77 @@
   const pier=sharedBox("port pier source",1,1,1,concrete);matrices(pier,[compose(405,heightAt(405,45)+1,45,45,2,12),compose(425,heightAt(425,45)+1,68,12,2,35)]);pier.isVisible=true;
   const crane=BABYLON.MeshBuilder.CreateBox("port crane source",{width:1,height:1,depth:1},scene);crane.material=metal;crane.isVisible=false;
   matrices(crane,[compose(370,heightAt(370,35)+12,35,3,24,3),compose(370,heightAt(370,35)+23,43,24,2,3),compose(380,heightAt(380,35)+12,43,2,22,2)]);crane.isVisible=true;
+
+  // River surface follows the winding valley, with three road bridges.
+  const riverLeft=[],riverRight=[];
+  for(let i=0;i<riverPath.length;i++){
+    const p=riverPath[i],a=riverPath[Math.max(0,i-1)],b=riverPath[Math.min(riverPath.length-1,i+1)];
+    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len;
+    const y=heightAt(p[0],p[1])+.18;
+    riverLeft.push(new BABYLON.Vector3(p[0]+nx*5.5,y,p[1]+nz*5.5));
+    riverRight.push(new BABYLON.Vector3(p[0]-nx*5.5,y,p[1]-nz*5.5));
+  }
+  const river=BABYLON.MeshBuilder.CreateRibbon("winding river",{
+    pathArray:[riverLeft,riverRight],sideOrientation:BABYLON.Mesh.DOUBLESIDE,closeArray:false,closePath:false
+  },scene);
+  river.material=water;river.isPickable=false;
+  const bridgeMat=mat("bridge stone and asphalt","#666d70"),bridgeRail=mat("bridge railings","#9a9d96");
+  for(const [x,z,angle] of [[-145,-145,.42],[-80,8,.45],[0,155,.42]]){
+    const deck=BABYLON.MeshBuilder.CreateBox("river bridge deck",{width:24,height:1.1,depth:15},scene);
+    deck.position.set(x,heightAt(x,z)+1.0,z);deck.rotation.y=angle;deck.material=bridgeMat;deck.isPickable=false;
+    for(const side of [-1,1]){
+      const rail=BABYLON.MeshBuilder.CreateBox("bridge guard rail",{width:24,height:1.1,depth:.35},scene);
+      rail.position.set(x+Math.cos(angle)*side*7.2,heightAt(x,z)+2.0,z-Math.sin(angle)*side*7.2);
+      rail.rotation.y=angle;rail.material=bridgeRail;rail.isPickable=false;
+    }
+  }
+
+  // SCHOOL DISTRICT: recognizable campus, sports field, gym and classroom wings.
+  const schoolMat=mat("school warm concrete","#c6b99d"),schoolRoof=mat("school roof red","#78483d");
+  const schoolMain=BABYLON.MeshBuilder.CreateBox("school main building",{width:48,height:10,depth:18},scene);
+  schoolMain.position.set(-55,heightAt(-55,-5)+5,-5);schoolMain.material=schoolMat;
+  const schoolWing=BABYLON.MeshBuilder.CreateBox("school classroom wing",{width:20,height:7,depth:15},scene);
+  schoolWing.position.set(-91,heightAt(-91,-5)+3.5,-5);schoolWing.material=houseB;
+  const schoolTop=BABYLON.MeshBuilder.CreateBox("school roof",{width:50,height:1.2,depth:20},scene);
+  schoolTop.position.set(-55,heightAt(-55,-5)+10.6,-5);schoolTop.material=schoolRoof;
+  const gym=BABYLON.MeshBuilder.CreateBox("school gymnasium",{width:27,height:8,depth:19},scene);
+  gym.position.set(-88,heightAt(-88,-42)+4,-42);gym.material=metal;
+  const field=flatRect("school football field",-54,-57,48,27,heightAt(-54,-57)+.42,forest);
+  const fieldLine=mat("football field lines","#e6e1c8");
+  for(const [x,z,w,d] of [[-54,-70,46,.25],[-54,-44,46,.25],[-77,-57,.25,26],[-31,-57,.25,26]]){
+    const line=flatRect("field marking",x,z,w,d,heightAt(x,z)+.52,fieldLine);
+  }
+  const schoolWindow=sharedBox("school window source",1,1,1,windowSource.material),schoolWindows=[];
+  for(let row=0;row<2;row++)for(let i=0;i<8;i++)schoolWindows.push(compose(-75+i*5.5,heightAt(-75+i*5.5,-14)+5.5+row*2.5,-14,2.2,1.6,.25));
+  matrices(schoolWindow,schoolWindows);schoolWindow.isVisible=true;
+
+  // POWER STATION: transformer yard, substations and twin cooling towers.
+  const plantPad=flatRect("power station concrete yard",-245,-215,95,72,heightAt(-245,-215)+.42,concrete);
+  const plantBuilding=BABYLON.MeshBuilder.CreateBox("power station turbine hall",{width:48,height:15,depth:28},scene);
+  plantBuilding.position.set(-245,heightAt(-245,-215)+7.5,-215);plantBuilding.material=metal;
+  const coolingMat=mat("cooling tower concrete","#b6b6aa");
+  for(const [x,z] of [[-275,-205],[-215,-205]]){
+    const tower=BABYLON.MeshBuilder.CreateCylinder("power station cooling tower",{height:24,diameterTop:17,diameterBottom:25,tessellation:16},scene);
+    tower.position.set(x,heightAt(x,z)+12,z);tower.material=coolingMat;
+    const rim=BABYLON.MeshBuilder.CreateCylinder("cooling tower rim",{height:1,diameter:18,tessellation:16},scene);
+    rim.position.set(x,heightAt(x,z)+23.7,z);rim.material=concrete;
+  }
+  const substationMat=mat("substation steel","#64777c");
+  for(let i=0;i<5;i++){
+    const p=BABYLON.MeshBuilder.CreateBox("substation transformer",{width:5,height:4,depth:5},scene);
+    p.position.set(-278+i*13,heightAt(-278+i*13,-245)+2,-245);p.material=substationMat;
+  }
+  // Taller city blocks distinguish the central urban core from the villages.
+  const apartmentMat=mat("city apartment facade","#a9aaa2");
+  for(let i=0;i<6;i++){
+    const x=95+(i%3)*27,z=-28+Math.floor(i/3)*34,y=heightAt(x,z);
+    const block=BABYLON.MeshBuilder.CreateBox("urban apartment block",{width:17,height:18+(i%2)*5,depth:15},scene);
+    block.position.set(x,y+9+(i%2)*2.5,z);block.material=apartmentMat;
+    for(let f=0;f<4;f++)for(let w=0;w<3;w++){
+      const win=BABYLON.MeshBuilder.CreateBox("apartment window",{width:2,height:1.6,depth:.16},scene);
+      win.position.set(x-5+w*5,y+3+f*4,z+7.6);win.material=windowSource.material;
+    }
+  }
 
   // Forests around the hills; one shared tree set with thin instances.
   const trunk=BABYLON.MeshBuilder.CreateCylinder("tree trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene);trunk.material=trunkMat;trunk.isVisible=false;
