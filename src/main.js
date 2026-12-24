@@ -44,7 +44,8 @@
     const hills=5*Math.sin(x*.018)*Math.cos(z*.021)+3*Math.sin((x+z)*.012);
     const mountain=58*ridge*ridge;
     const north=13*Math.max(0,Math.sin(z*.004));
-    const riverCut=Math.max(0,1-riverDistance(x,z)/22)*3.2;\n    return 2+edge*edge*30+hills*edge+mountain+north*edge-riverCut;
+    const riverCut=Math.max(0,1-riverDistance(x,z)/22)*3.2;
+    return 2+edge*edge*30+hills*edge+mountain+north*edge-riverCut;
   }
   const N=174,positions=[],indices=[],colors=[],uvs=[];
   for(let iz=0;iz<=N;iz++)for(let ix=0;ix<=N;ix++){
