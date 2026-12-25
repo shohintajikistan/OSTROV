@@ -544,49 +544,60 @@
     const blade=BABYLON.MeshBuilder.CreateBox("shovel blade "+i,{width:.38,height:.48,depth:.08},scene);blade.parent=root;blade.position.y=.12;blade.material=shovelMetalMat;
     return {root,x,z,taken:false};
   });
-  let hasShovel=false,digMode=false,woodCount=0,stoneCount=0,digCount=0,jumpVelocity=0,jumpHeight=0;
+  let hasShovel=false,woodCount=0,stoneCount=0,ironCount=0,digCount=0,jumpVelocity=0,jumpHeight=0,activeBoat=null,boating=false;
   const status=document.getElementById("gameStatus");
   const showStatus=message=>{if(status)status.textContent=message;};
   const nearestShovel=()=>shovelObjects.filter(o=>!o.taken).sort((a,b)=>Math.hypot(a.x-player.position.x,a.z-player.position.z)-Math.hypot(b.x-player.position.x,b.z-player.position.z))[0];
-  document.getElementById("pickupButton").addEventListener("click",()=>{
-    const found=nearestShovel();
-    if(found&&Math.hypot(found.x-player.position.x,found.z-player.position.z)<6){found.taken=true;found.root.setEnabled(false);hasShovel=true;showStatus("Лопата найдена! Теперь можно копать.");}
-    else showStatus("Подойди ближе к одной из трёх лопат.");
-  });
-  document.getElementById("digModeButton").addEventListener("click",()=>{
-    digMode=!digMode;document.getElementById("digModeButton").textContent=digMode?"Копание: ВКЛ":"Копание: ВЫКЛ";
-    showStatus(digMode?"Режим копания включён. Нажми «Копать».":"Режим ходьбы включён.");
-  });
+  const questPanel=document.getElementById("questPanel");
+  document.getElementById("questToggle").addEventListener("click",()=>questPanel.classList.toggle("hidden"));
+  document.getElementById("digButton").addEventListener("click",()=>{
   const dugPatches=[];
   document.getElementById("digButton").addEventListener("click",()=>{
-    if(!digMode){showStatus("Сначала включи режим копания.");return;}
-    if(!hasShovel){showStatus("Найди одну из трёх лопат на острове.");return;}
+    if(!hasShovel){showStatus("Подойди к лопате — она подберётся автоматически.");return;}
     if(jumpHeight>.15){showStatus("Нужно стоять на земле, чтобы копать.");return;}
     const x=player.position.x+Math.sin(player.rotation.y)*1.15,z=player.position.z+Math.cos(player.rotation.y)*1.15,y=heightAt(x,z)+.06;
     const hole=BABYLON.MeshBuilder.CreateCylinder("fresh dug soil "+digCount,{height:.08,diameter:1.55,tessellation:12},scene);
     hole.position.set(x,y,z);hole.material=mat("dug dark earth "+digCount,"#42382b");hole.isPickable=false;dugPatches.push(hole);
     const mound=BABYLON.MeshBuilder.CreateSphere("loose soil pile "+digCount,{diameter:1.05,segments:6},scene);
     mound.scaling.set(1,.34,.75);mound.position.set(x+1.05,y+.18,z-.35);mound.material=mat("loose earth "+digCount,"#806044");mound.isPickable=false;dugPatches.push(mound);
-    digCount++;if(digCount%3===0){woodCount+=2;showStatus("Нашёл древесину! Доски: "+woodCount+" · камень: "+stoneCount);}
-    else if(digCount%2===0){stoneCount++;showStatus("Нашёл камень! Доски: "+woodCount+" · камень: "+stoneCount);}
-    else showStatus("Копаешь землю… Доски: "+woodCount+" · камень: "+stoneCount);
+    digCount++;if(digCount%3===0){woodCount+=2;showStatus("Нашёл древесину! Доски: "+woodCount+" · камень: "+stoneCount+" · железо: "+ironCount);}
+    else if(digCount%2===0){stoneCount++;showStatus("Нашёл камень! Доски: "+woodCount+" · камень: "+stoneCount+" · железо: "+ironCount);}
+    else showStatus("Копаешь землю… Доски: "+woodCount+" · камень: "+stoneCount+" · железо: "+ironCount);
     if(dugPatches.length>24){dugPatches.splice(0,2).forEach(o=>o.dispose());}
   });
   document.getElementById("jumpButton").addEventListener("click",()=>{
     if(jumpHeight<=.02)jumpVelocity=7.2;
   });
   document.getElementById("boatButton").addEventListener("click",()=>{
-    if(woodCount<8){showStatus("Для лодки нужно 8 досок. Ищи их копая землю.");return;}
+    if(activeBoat){showStatus("Лодка уже построена. Подойди к ней и нажми «Сесть в лодку».");return;}
+    if(woodCount<8){showStatus("Для лодки нужно 8 досок. Копай и собирай древесину.");return;}
     const x=player.position.x,z=player.position.z,r=Math.sqrt((x/430)**2+(z/350)**2);
-    if(r<.88){showStatus("Подойди ближе к самому берегу, чтобы построить лодку.");return;}
-    woodCount-=8;
-    const outward=Math.atan2(z,x),bx=x+Math.cos(outward)*55,bz=z+Math.sin(outward)*55;
+    if(r<.88){showStatus("Подойди к берегу, чтобы построить лодку.");return;}
+    woodCount-=8;const outward=Math.atan2(z,x),bx=x+Math.cos(outward)*20,bz=z+Math.sin(outward)*20;
+    const root=new BABYLON.TransformNode("controllable wooden boat",scene);root.position.set(bx,-4.9,bz);root.rotation.y=-outward;
     const boatMat=mat("handmade wooden boat","#765039",.72),boatTrim=mat("boat inner boards","#b28a5e",.82);
-    const boat=BABYLON.MeshBuilder.CreateBox("built wooden boat hull",{width:3.2,height:.7,depth:7.4},scene);
-    boat.position.set(bx,-4.9,bz);boat.rotation.y=-outward;boat.material=boatMat;
-    const seat=BABYLON.MeshBuilder.CreateBox("boat cross seat",{width:2.5,height:.16,depth:.35},scene);seat.position.set(bx,-4.45,bz);seat.rotation.y=-outward;seat.material=boatTrim;
-    const bow=BABYLON.MeshBuilder.CreateCylinder("boat bow cap",{height:.35,diameter:2.4,tessellation:8},scene);bow.position.set(bx,-4.62,bz+Math.sin(outward)*2.9);bow.rotation.x=Math.PI/2;bow.material=boatTrim;
-    showStatus("Лодка построена у берега! Осталось досок: "+woodCount);
+    const hull=BABYLON.MeshBuilder.CreateBox("built wooden boat hull",{width:3.2,height:.7,depth:7.4},scene);hull.parent=root;hull.material=boatMat;
+    const seat=BABYLON.MeshBuilder.CreateBox("boat cross seat",{width:2.5,height:.16,depth:.35},scene);seat.parent=root;seat.position.y=.45;seat.material=boatTrim;
+    const bow=BABYLON.MeshBuilder.CreateCylinder("boat bow cap",{height:.35,diameter:2.4,tessellation:8},scene);bow.parent=root;bow.position.set(0,.28,2.9);bow.rotation.x=Math.PI/2;bow.material=boatTrim;
+    activeBoat=root;showStatus("Лодка построена! Нажми «Сесть в лодку», затем плыви на восток к дальнему острову.");
+  });
+  document.getElementById("boardBoatButton").addEventListener("click",()=>{
+    if(!activeBoat){showStatus("Сначала построй лодку.");return;}
+    if(!boating&&Math.hypot(player.position.x-activeBoat.position.x,player.position.z-activeBoat.position.z)>13){showStatus("Подойди ближе к лодке.");return;}
+    boating=!boating;player.setEnabled(!boating);document.getElementById("boardBoatButton").textContent=boating?"Выйти из лодки":"Сесть в лодку";
+    showStatus(boating?"Ты в лодке! Управляй джойстиком и плыви к дальнему острову на востоке.":"Ты вышел на берег.");
+  });
+  // A small remote island with stone and iron deposits, beyond the main coast.
+  const farIsland=BABYLON.MeshBuilder.CreateDisc("distant resource island",{radius:1,tessellation:48},scene);farIsland.rotation.x=Math.PI/2;farIsland.scaling.set(92,70,1);farIsland.position.set(760,-5.6,0);farIsland.material=grass;farIsland.isPickable=false;
+  const farCore=BABYLON.MeshBuilder.CreateCylinder("distant island raised ground",{height:8,diameter:145,tessellation:40},scene);farCore.position.set(760,-2,0);farCore.material=rock;farCore.isPickable=false;
+  const stoneNodeMat=mat("remote stone deposit","#777b7a"),ironNodeMat=mat("iron ore deposit","#665b55",.65);
+  const remoteNodes=[];
+  for(let i=0;i<9;i++){const a=i/9*Math.PI*2,x=760+Math.cos(a)*(28+(i%3)*9),z=Math.sin(a)*(24+(i%2)*12);const m=BABYLON.MeshBuilder.CreateIcoSphere("remote resource "+i,{radius:2.5+(i%3),subdivisions:1},scene);m.position.set(x,2.5,z);m.material=i%3===0?ironNodeMat:stoneNodeMat;remoteNodes.push({mesh:m,iron:i%3===0,taken:false});}
+  document.getElementById("collectRemoteButton").addEventListener("click",()=>{
+    if(!boating||Math.hypot(activeBoat.position.x-760,activeBoat.position.z)>105){showStatus("Доберись на лодке до дальнего острова.");return;}
+    const found=remoteNodes.filter(n=>!n.taken);if(!found.length){showStatus("На этом острове всё собрано. Вернись домой.");return;}
+    found.forEach(n=>{n.taken=true;n.mesh.setEnabled(false);if(n.iron)ironCount+=2;else stoneCount+=2;});
+    showStatus("Ресурсы доставлены! Камень: "+stoneCount+" · железо: "+ironCount);
   });
 
   // Touch controls.
@@ -600,15 +611,19 @@
   scene.onBeforeRenderObservable.add(()=>{
     const dt=Math.min(engine.getDeltaTime()/1000,.04),forward=input.y*-1+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=input.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
     let walking=false;
-    if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(13*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);player.rotation.y=Math.atan2(move.x,move.z);walking=true;}
+    if(boating&&activeBoat){if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();activeBoat.position.addInPlace(move.scale(24*dt));activeBoat.rotation.y=Math.atan2(move.x,move.z);}}
+    else if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(13*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);player.rotation.y=Math.atan2(move.x,move.z);walking=true;}
     const groundY=heightAt(player.position.x,player.position.z);
     if(jumpHeight>0||jumpVelocity>0){jumpHeight+=jumpVelocity*dt;jumpVelocity-=18*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;}}
     player.position.y=groundY+jumpHeight;
+    const nearShovel=nearestShovel();if(!hasShovel&&nearShovel&&Math.hypot(nearShovel.x-player.position.x,nearShovel.z-player.position.z)<5){nearShovel.taken=true;nearShovel.root.setEnabled(false);hasShovel=true;showStatus("Лопата найдена автоматически! Теперь открой задания и копай.");}
     updateGrassVisibility(dt);
     const walkPhase=performance.now()*.009,step=walking?Math.sin(walkPhase)*.48:0;
     legL.rotation.x=step;legR.rotation.x=-step;armL.rotation.x=-step*.72;armR.rotation.x=step*.72;
     torso.position.y=1.18+(walking?Math.abs(Math.sin(walkPhase*2))*.035:0);
-    camera.target=BABYLON.Vector3.Lerp(camera.target,player.position.add(new BABYLON.Vector3(0,1.65,0)),Math.min(1,dt*4));
+    const followTarget=boating&&activeBoat?activeBoat.position.add(new BABYLON.Vector3(0,2,0)):player.position.add(new BABYLON.Vector3(0,1.65,0));
+    camera.target=BABYLON.Vector3.Lerp(camera.target,followTarget,Math.min(1,dt*4));
+    const taskText=document.getElementById("questProgress");if(taskText)taskText.textContent="Лопата: "+(hasShovel?"есть":"найди на острове")+" · Доски: "+woodCount+" · Камень: "+stoneCount+" · Железо: "+ironCount+" · "+(boating?"В лодке":"На суше");
     const t=performance.now()*.001;if(document.getElementById("wind").checked){crown.rotation.z=Math.sin(t*.7)*.012;crown2.rotation.z=Math.sin(t*.7+.4)*.016;}
     water.albedoColor.set(.045+.015*Math.sin(t*.3),.28+.025*Math.sin(t*.25),.34+.025*Math.sin(t*.2));
   });
@@ -625,7 +640,7 @@
     stats.textContent="Режим: "+({low:"Эконом",medium:"Баланс",high:"Максимум"}[level])+" · большой остров · цель 30 FPS";
   }
   quality.addEventListener("change",()=>applyQuality(quality.value));shadowToggle.checked=false;shadowToggle.addEventListener("change",()=>applyQuality(quality.value));applyQuality("medium");
-  document.getElementById("settingsButton").addEventListener("click",()=>document.getElementById("settings").classList.toggle("hidden"));
+  // Settings gear removed from the play HUD; quality remains on balanced mobile defaults.
   document.getElementById("closeSettings").addEventListener("click",()=>document.getElementById("settings").classList.add("hidden"));
   document.getElementById("hud").classList.remove("hidden");
   scene.executeWhenReady(()=>{document.getElementById("loading").classList.add("done");setTimeout(()=>document.getElementById("loading").remove(),600);});
