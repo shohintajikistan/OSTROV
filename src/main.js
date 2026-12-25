@@ -416,6 +416,8 @@
   const nearestShovel=()=>shovelObjects.filter(o=>!o.taken).sort((a,b)=>Math.hypot(a.x-player.position.x,a.z-player.position.z)-Math.hypot(b.x-player.position.x,b.z-player.position.z))[0];
   const questPanel=document.getElementById("questPanel");
   document.getElementById("questToggle").addEventListener("click",()=>questPanel.classList.toggle("hidden"));
+  const settingsPanel=document.getElementById("settings");
+  document.getElementById("settingsToggle").addEventListener("click",()=>settingsPanel.classList.toggle("hidden"));
   const dugPatches=[];
   document.getElementById("digButton").addEventListener("click",()=>{
     if(!hasShovel){showStatus("Подойди к лопате — она подберётся автоматически.");return;}
@@ -439,7 +441,7 @@
     const x=player.position.x,z=player.position.z,r=Math.sqrt((x/430)**2+(z/350)**2);
     if(r<.88){showStatus("Подойди к берегу, чтобы построить лодку.");return;}
     woodCount-=8;const outward=Math.atan2(z,x),bx=x+Math.cos(outward)*55,bz=z+Math.sin(outward)*55;
-    const root=new BABYLON.TransformNode("controllable wooden boat",scene);root.position.set(bx,-4.9,bz);root.rotation.y=-outward;
+    const root=new BABYLON.TransformNode("controllable wooden boat",scene);root.position.set(bx,1.1,bz);root.rotation.y=-outward;
     const boatMat=mat("handmade wooden boat","#765039",.72),boatTrim=mat("boat inner boards","#b28a5e",.82);
     const hull=BABYLON.MeshBuilder.CreateBox("built wooden boat hull",{width:3.2,height:.7,depth:7.4},scene);hull.parent=root;hull.material=boatMat;
     const seat=BABYLON.MeshBuilder.CreateBox("boat cross seat",{width:2.5,height:.16,depth:.35},scene);seat.parent=root;seat.position.y=.45;seat.material=boatTrim;
@@ -448,9 +450,20 @@
   });
   document.getElementById("boardBoatButton").addEventListener("click",()=>{
     if(!activeBoat){showStatus("Сначала построй лодку.");return;}
-    if(!boating&&Math.hypot(player.position.x-activeBoat.position.x,player.position.z-activeBoat.position.z)>68){showStatus("Подойди ближе к лодке.");return;}
-    boating=!boating;player.setEnabled(!boating);document.getElementById("boardBoatButton").textContent=boating?"Выйти из лодки":"Сесть в лодку";
-    showStatus(boating?"Ты в лодке! Управляй джойстиком и плыви к дальнему острову на востоке.":"Ты вышел на берег.");
+    if(!boating){
+      if(Math.hypot(player.position.x-activeBoat.position.x,player.position.z-activeBoat.position.z)>68){showStatus("Подойди ближе к лодке.");return;}
+      boating=true;player.setEnabled(false);
+      showStatus("Ты в лодке! Управляй джойстиком и плыви к дальнему острову.");
+    }else{
+      const bx=activeBoat.position.x,bz=activeBoat.position.z,ground=heightAt(bx,bz);
+      const remoteRadius=Math.hypot((bx-760)/92,bz/70);
+      if(ground>0)player.position.set(bx,ground,bz);
+      else if(remoteRadius<.86)player.position.set(bx,2.08,bz);
+      else{showStatus("Чтобы выйти, подплыви к берегу или к дальнему острову.");return;}
+      boating=false;player.setEnabled(true);
+      showStatus("Ты вышел на берег.");
+    }
+    document.getElementById("boardBoatButton").textContent=boating?"Выйти из лодки":"Сесть в лодку";
   });
   // A small remote island with stone and iron deposits, beyond the main coast.
   const farIsland=BABYLON.MeshBuilder.CreateDisc("distant resource island",{radius:1,tessellation:48},scene);farIsland.rotation.x=Math.PI/2;farIsland.scaling.set(92,70,1);farIsland.position.set(760,-5.6,0);farIsland.material=grass;farIsland.isPickable=false;
@@ -532,7 +545,7 @@
       player.receiveShadows=true;}
     stats.textContent="Режим: "+({low:"Эконом",medium:"Баланс",high:"Максимум"}[level])+" · большой остров · цель 30 FPS";
   }
-  quality.addEventListener("change",()=>applyQuality(quality.value));shadowToggle.checked=false;shadowToggle.addEventListener("change",()=>applyQuality(quality.value));applyQuality("medium");
+  quality.addEventListener("change",()=>applyQuality(quality.value));shadowToggle.addEventListener("change",()=>applyQuality(quality.value));applyQuality("medium");
   // Settings gear removed from the play HUD; quality remains on balanced mobile defaults.
   document.getElementById("closeSettings").addEventListener("click",()=>document.getElementById("settings").classList.add("hidden"));
   document.getElementById("hud").classList.remove("hidden");
