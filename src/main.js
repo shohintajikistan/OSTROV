@@ -629,7 +629,7 @@
 
   // WILDERNESS STORY: the explorer survived a shipwreck and starts with nothing.
   // Hide all old civilization and built infrastructure; keep terrain, vegetation, rocks, water and survival items.
-  const wildernessKeep=/^(OSTROV island terrain|ocean|coastal sand|winding river|tree |tree trunk source|tree crown source|tree crown highlight source|pine |pine trunk source|pine crown source|broadleaf |broadleaf trunk source|broadleaf canopy source|autumn |autumn trunk source|autumn canopy source|fruit tree |fruit tree trunk source|fruit tree canopy source|boulder |warm boulder source|grass blade|grass chunk|hidden shovel|shovel handle|shovel blade|distant resource island|distant island raised ground|remote resource )/i;
+  const wildernessKeep=/^(OSTROV island terrain|ocean|coastal sand|winding river|tree |tree trunk source|tree crown source|tree crown highlight source|pine |pine trunk source|pine crown source|broadleaf |broadleaf trunk source|broadleaf canopy source|autumn |autumn trunk source|autumn canopy source|fruit tree |fruit tree trunk source|fruit tree canopy source|boulder |warm boulder source|grass blade|grass chunk|hidden shovel|shovel handle|shovel blade|distant resource island|distant island raised ground|remote resource |explorer )/i;
   for(const mesh of scene.meshes){
     if(!wildernessKeep.test(mesh.name))mesh.setEnabled(false);
   }
