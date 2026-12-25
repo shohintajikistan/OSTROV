@@ -20,6 +20,7 @@
 
   const mat=(name,color,rough=1)=>{const m=new BABYLON.PBRMaterial(name,scene);m.albedoColor=BABYLON.Color3.FromHexString(color);m.roughness=rough;m.metallic=0;return m;};
   const sand=mat("pale beaches","#d8c18d"),rock=mat("mountain stone","#777d79"),roadMat=mat("asphalt roads","#343b3d"),roadLine=mat("road markings","#d7d2b8");
+  const stoneA=mat("cool grey boulder stone","#777d79",.96),stoneB=mat("warm weathered boulder stone","#8a7964",.98);
   const water=mat("bright turquoise sea","#25c6ca",.18);water.alpha=1;water.backFaceCulling=false;
   const grass=mat("grass","#66834a"),forest=mat("forest green","#285c39"),trunkMat=mat("tree bark","#68472e");
   const houseA=mat("house plaster","#c9b99a"),houseB=mat("house cream","#d7d0b9"),houseC=mat("house faded blue","#899b9c"),roof=mat("terracotta roof","#8c5140"),roof2=mat("dark roof","#596267"),concrete=mat("concrete","#858783"),metal=mat("hangar metal","#64747a");
