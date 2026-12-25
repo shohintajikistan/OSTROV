@@ -11,7 +11,7 @@
   <canvas id="game"></canvas>
   <div id="loading" class="overlay"><div class="brand">OSTROV</div><div class="loading-line"><span></span></div><div class="loading-caption">Создаём остров…</div></div>
   <div id="hud" class="hud hidden">
-    <div class="topbar"><div class="logo">OSTROV</div><button id="questToggle" class="glass">☰ Задания</button></div>
+    <div class="topbar"><div class="logo">OSTROV</div><div class="top-actions"><button id="settingsToggle" class="glass">⚙ Настройки</button><button id="questToggle" class="glass">☰ Задания</button></div></div>
     <div class="hint">Проведи пальцем по экрану, чтобы осмотреть остров</div>
     <div id="settings" class="settings glass hidden">
       <div class="settings-title">Настройки графики <button id="closeSettings" aria-label="Закрыть">✕</button></div>
@@ -20,7 +20,7 @@
           <option value="low">Эконом</option><option value="medium" selected>Баланс</option><option value="high">Максимум</option>
         </select>
       </label>
-      <label class="check"><input id="shadows" type="checkbox" checked> Динамические тени</label>
+      <label class="check"><input id="shadows" type="checkbox"> Динамические тени</label>
       <label class="check"><input id="wind" type="checkbox" checked> Движение деревьев</label>
       <div class="stats" id="stats">Подготовка…</div>
       <p class="settings-note">Можно менять прямо во время игры. Если телефон нагревается, выбери «Эконом».</p>
