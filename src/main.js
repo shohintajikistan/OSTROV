@@ -86,7 +86,7 @@
     const x=(ix/N-.5)*WORLD,z=(iz/N-.5)*WORLD,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
     const y=heightAt(x,z);positions.push(x,y,z);uvs.push(ix/N*16,iz/N*16);
     let c;
-    if(r>.91)c=[.76,.67,.48,1];else if(y>42)c=[.40,.41,.39,1];else if(y>24)c=[.35,.43,.31,1];else if(y>9)c=[.35,.48,.29,1];else c=[.32,.48,.27,1];
+    if(r>.93)c=[.70,.66,.47,1];else if(y>48)c=[.40,.42,.39,1];else if(y>28)c=[.29,.43,.27,1];else if(y>10)c=[.27,.47,.23,1];else c=[.25,.45,.21,1];
     colors.push(...c);
   }
   for(let z=0;z<N;z++)for(let x=0;x<N;x++){const a=z*(N+1)+x,b=a+1,c=a+N+1,d=c+1;indices.push(a,c,b,b,c,d);}
@@ -572,7 +572,7 @@
     if(woodCount<8){showStatus("Для лодки нужно 8 досок. Копай и собирай древесину.");return;}
     const x=player.position.x,z=player.position.z,r=Math.sqrt((x/430)**2+(z/350)**2);
     if(r<.88){showStatus("Подойди к берегу, чтобы построить лодку.");return;}
-    woodCount-=8;const outward=Math.atan2(z,x),bx=x+Math.cos(outward)*20,bz=z+Math.sin(outward)*20;
+    woodCount-=8;const outward=Math.atan2(z,x),bx=x+Math.cos(outward)*55,bz=z+Math.sin(outward)*55;
     const root=new BABYLON.TransformNode("controllable wooden boat",scene);root.position.set(bx,-4.9,bz);root.rotation.y=-outward;
     const boatMat=mat("handmade wooden boat","#765039",.72),boatTrim=mat("boat inner boards","#b28a5e",.82);
     const hull=BABYLON.MeshBuilder.CreateBox("built wooden boat hull",{width:3.2,height:.7,depth:7.4},scene);hull.parent=root;hull.material=boatMat;
@@ -582,7 +582,7 @@
   });
   document.getElementById("boardBoatButton").addEventListener("click",()=>{
     if(!activeBoat){showStatus("Сначала построй лодку.");return;}
-    if(!boating&&Math.hypot(player.position.x-activeBoat.position.x,player.position.z-activeBoat.position.z)>13){showStatus("Подойди ближе к лодке.");return;}
+    if(!boating&&Math.hypot(player.position.x-activeBoat.position.x,player.position.z-activeBoat.position.z)>68){showStatus("Подойди ближе к лодке.");return;}
     boating=!boating;player.setEnabled(!boating);document.getElementById("boardBoatButton").textContent=boating?"Выйти из лодки":"Сесть в лодку";
     showStatus(boating?"Ты в лодке! Управляй джойстиком и плыви к дальнему острову на востоке.":"Ты вышел на берег.");
   });
