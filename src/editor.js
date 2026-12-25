@@ -8,18 +8,53 @@ function islandPath(){ctx.beginPath();ctx.moveTo(150,340);ctx.bezierCurveTo(115,
 function seeded(n){let x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
 function base(){
  ctx.clearRect(0,0,W,H);
- // Deep ocean with subtle shallows.
- let ocean=ctx.createRadialGradient(500,350,90,500,350,650);ocean.addColorStop(0,"#278c91");ocean.addColorStop(.45,"#126078");ocean.addColorStop(1,"#073047");ctx.fillStyle=ocean;ctx.fillRect(0,0,W,H);
- for(let i=0;i<180;i++){let x=seeded(i+1)*W,y=seeded(i+600)*H;ctx.strokeStyle="rgba(179,239,224,"+(seeded(i+90)*.09)+")";ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,3+seeded(i+200)*17,.2,2.8);ctx.stroke();}
- islandPath();ctx.save();ctx.shadowColor="#001b20";ctx.shadowBlur=24;ctx.shadowOffsetY=13;ctx.fillStyle="#d6c28b";ctx.fill();ctx.restore();
+ // Deep ocean, turquoise shallows and reef shelves.
+ let ocean=ctx.createRadialGradient(500,340,70,500,350,690);
+ ocean.addColorStop(0,"#55b8aa");ocean.addColorStop(.24,"#258b91");ocean.addColorStop(.52,"#126078");ocean.addColorStop(1,"#06283f");
+ ctx.fillStyle=ocean;ctx.fillRect(0,0,W,H);
+ for(let i=0;i<420;i++){
+  const x=seeded(i+1)*W,y=seeded(i+601)*H,r=7+seeded(i+1100)*32;
+  ctx.beginPath();ctx.ellipse(x,y,r*1.7,r*.48,seeded(i+1900)*3,0,Math.PI*2);
+  ctx.fillStyle=i%3===0?"rgba(105,206,180,.055)":"rgba(2,35,59,.055)";ctx.fill();
+ }
+ // Submerged reef halo follows the coast.
+ ctx.save();islandPath();ctx.strokeStyle="#75d6bf55";ctx.lineWidth=62;ctx.shadowColor="#4bd4ba55";ctx.shadowBlur=24;ctx.stroke();ctx.restore();
+ // Beach shelf and raised island edge.
+ islandPath();ctx.save();ctx.shadowColor="#00141caa";ctx.shadowBlur=30;ctx.shadowOffsetY=16;ctx.fillStyle="#d7c28c";ctx.fill();ctx.restore();
  islandPath();ctx.save();ctx.clip();
- let sand=ctx.createLinearGradient(0,100,900,600);sand.addColorStop(0,"#dfcb91");sand.addColorStop(1,"#bba16c");ctx.fillStyle=sand;ctx.fillRect(70,70,860,560);
- ctx.beginPath();ctx.ellipse(500,350,350,225,-.15,0,Math.PI*2);let grass=ctx.createLinearGradient(250,130,760,580);grass.addColorStop(0,"#76a94c");grass.addColorStop(.5,"#4e8d3c");grass.addColorStop(1,"#326b3d");ctx.fillStyle=grass;ctx.fill();
- for(let i=0;i<1500;i++){let x=120+seeded(i+40)*760,y=100+seeded(i+5000)*500;ctx.fillStyle=i%2?"#ffffff10":"#143e2810";ctx.fillRect(x,y,1.5,1.5);}
+ let sand=ctx.createLinearGradient(120,100,850,610);sand.addColorStop(0,"#e9d6a0");sand.addColorStop(.48,"#cbb47b");sand.addColorStop(1,"#a99161");ctx.fillStyle=sand;ctx.fillRect(70,70,860,560);
+ // Irregular green interior, like a natural island plateau.
+ ctx.beginPath();ctx.moveTo(190,345);ctx.bezierCurveTo(165,245,260,158,370,173);ctx.bezierCurveTo(475,105,580,145,650,190);ctx.bezierCurveTo(770,155,835,235,825,325);ctx.bezierCurveTo(865,420,760,510,665,500);ctx.bezierCurveTo(555,575,430,515,350,535);ctx.bezierCurveTo(230,540,155,450,190,345);ctx.closePath();
+ let turf=ctx.createLinearGradient(230,150,760,560);turf.addColorStop(0,"#83ad58");turf.addColorStop(.34,"#639747");turf.addColorStop(.72,"#477e3d");turf.addColorStop(1,"#315f39");ctx.fillStyle=turf;ctx.fill();
+ // Soft elevation shading and natural vegetation colour variation.
+ for(let i=0;i<145;i++){
+  const x=210+seeded(i+200)*590,y=155+seeded(i+900)*390,rx=16+seeded(i+1700)*58,ry=10+seeded(i+2600)*34;
+  const g=ctx.createRadialGradient(x-rx*.22,y-ry*.3,2,x,y,rx);
+  g.addColorStop(0,i%3===0?"rgba(173,195,104,.20)":"rgba(27,77,43,.16)");g.addColorStop(1,"rgba(20,63,42,0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,rx,ry,seeded(i+3300)*3,0,Math.PI*2);ctx.fill();
+ }
+ // Subtle terrain contours, not a flat green disc.
+ for(let j=0;j<7;j++){
+  ctx.beginPath();ctx.ellipse(500+(j-3)*4,350+(j-3)*2,250-j*13,155-j*8,-.18,0,Math.PI*2);
+  ctx.strokeStyle="rgba(211,225,154,"+(0.035+j*.006)+")";ctx.lineWidth=2;ctx.stroke();
+ }
+ // Fine soil and grass grain.
+ for(let i=0;i<4800;i++){
+  const x=160+seeded(i+4300)*700,y=115+seeded(i+5100)*480;
+  ctx.fillStyle=i%3===0?"rgba(228,225,160,.12)":"rgba(17,54,36,.10)";
+  ctx.fillRect(x,y,1+seeded(i+6200)*2,1+seeded(i+7100)*2);
+ }
  ctx.restore();
- // Soft surf rim.
- islandPath();ctx.strokeStyle="#e8f2d4";ctx.lineWidth=5;ctx.stroke();
- islandPath();ctx.strokeStyle="#a9e5d0aa";ctx.lineWidth=12;ctx.stroke();
+ // Warm wet-sand transition, foam and broken surf.
+ islandPath();ctx.strokeStyle="#fff0c5";ctx.lineWidth=13;ctx.globalAlpha=.38;ctx.stroke();ctx.globalAlpha=1;
+ islandPath();ctx.strokeStyle="#f7f2d9";ctx.lineWidth=4.5;ctx.stroke();
+ islandPath();ctx.strokeStyle="#8fe0d0aa";ctx.lineWidth=2;ctx.setLineDash([8,12]);ctx.stroke();ctx.setLineDash([]);
+ // Ocean glints and small wavelets around the coast.
+ for(let i=0;i<260;i++){
+  const x=seeded(i+8100)*W,y=seeded(i+9100)*H;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+4,y-2,x+9+seeded(i+10100)*8,y);
+  ctx.strokeStyle="rgba(215,250,235,"+(.07+seeded(i+11100)*.13)+")";ctx.lineWidth=.8+seeded(i+12100)*1.1;ctx.stroke();
+ }
 }
 function stamp(m){
  const {x,y,t,s=1,id=0}=m;ctx.save();ctx.translate(x,y);ctx.scale(s,s);
