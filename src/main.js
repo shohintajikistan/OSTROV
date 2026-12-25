@@ -249,7 +249,7 @@
       const x=(rand()-.5)*820,z=(rand()-.5)*680;
       const r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
       if(r<.52||r>.94||riverDistance(x,z)<14)continue;
-      const y=heightAt(x,z);if(y<1||y>45)return null;
+      const y=heightAt(x,z);if(y<1||y>45)continue;
       return [x,z,y];
     }return null;
   }
