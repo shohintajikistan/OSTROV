@@ -84,6 +84,23 @@ const x=(m.x-500)/18,z=(m.y-350)/14,y=groundY(x,z);
 if(found){const center=min.add(max).scale(.5),size=max.subtract(min),largest=Math.max(size.x,size.y,size.z)||1,scale=(4.2*(m.s||1))/largest;root.scaling.setAll(scale);root.position.set(x-center.x*scale,y+.04-min.y*scale,z-center.z*scale);}else root.position.set(x,y,z);
 }catch(e){console.warn("Poly Haven model failed:",m.assetId,e);toast("Не удалось загрузить модель: "+(m.assetName||m.assetId));}
 }
+const polyContainerCache=new Map();let polyDrawToken=0;
+async function loadPolyhavenMark(m,token){
+if(!m.assetUrl)return;
+try{
+let container=polyContainerCache.get(m.assetUrl);
+if(!container){container=await B.SceneLoader.LoadAssetContainerAsync("",m.assetUrl,scene,undefined,".gltf");polyContainerCache.set(m.assetUrl,container);}
+if(token!==polyDrawToken)return;
+const instance=container.instantiateModelsToScene(name=>"placed_"+m.assetId+"_"+name,false);
+const root=new B.TransformNode("placed polyhaven "+m.assetId+" "+m.id,scene);
+instance.rootNodes.forEach(n=>n.parent=root);
+const meshes=root.getChildMeshes();meshes.forEach(o=>{o.computeWorldMatrix(true);o.metadata={placed:true};});
+let min=new B.Vector3(Infinity,Infinity,Infinity),max=new B.Vector3(-Infinity,-Infinity,-Infinity),found=false;
+meshes.forEach(o=>{if(!o.getBoundingInfo||!o.isEnabled())return;const bb=o.getBoundingInfo().boundingBox;min=B.Vector3.Minimize(min,bb.minimumWorld);max=B.Vector3.Maximize(max,bb.maximumWorld);found=true;});
+const x=(m.x-500)/18,z=(m.y-350)/14,y=groundY(x,z);
+if(found){const center=min.add(max).scale(.5),size=max.subtract(min),largest=Math.max(size.x,size.y,size.z)||1,scale=(4.2*(m.s||1))/largest;root.scaling.setAll(scale);root.position.set(x-center.x*scale,y+.04-min.y*scale,z-center.z*scale);}else root.position.set(x,y,z);
+}catch(e){console.warn("Poly Haven model failed:",m.assetId,e);toast("Не удалось загрузить модель: "+(m.assetName||m.assetId));}
+}
 function redraw(){polyDrawToken++;const token=polyDrawToken;scene.meshes.filter(x=>x.metadata&&x.metadata.placed).forEach(x=>x.dispose());scene.transformNodes.filter(x=>x.name.startsWith("placed ")).forEach(x=>x.dispose());marks.forEach(m=>{if(m.t==="polyhaven"){loadPolyhavenMark(m,token);return;}let o=makeObj(m);o.getChildMeshes().forEach(c=>c.metadata={placed:true});});document.getElementById("objectCount").textContent="Объектов: "+marks.length;}
 function save(){localStorage.setItem("ostrov_island_map_v1",JSON.stringify({version:2,marks,updated:new Date().toISOString()}));toast("3D-карта сохранена ✓");}
 function toast(t){let e=document.getElementById("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800);}
