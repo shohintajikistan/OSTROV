@@ -442,28 +442,48 @@
   matrices(cropSource,cropRows);matrices(fruitTrunk,fruitTrunks);matrices(fruitCanopy,fruitCrowns);
   cropSource.isVisible=true;fruitTrunk.isVisible=true;fruitCanopy.isVisible=true;
 
-  // REALISTIC GRASS TUFTS: small tapered blades, grouped as thin instances for mobile performance.
+  // ISLAND MEADOW: 300,000 individual grass blades, split into local chunks.
+  // Only nearby chunks render, keeping the mobile GPU workload controlled.
   const grassBladeMat=mat("sunlit meadow grass","#789653",.96),grassBladeMat2=mat("deep grass blades","#4f713d",.98);
   function makeBlade(name,material){
     const mesh=new BABYLON.Mesh(name,scene),p=[-.075,0,0,.075,0,0,-.035,.52,0,.035,.52,0,0,.82,.025],ix=[0,2,1,1,2,3,2,4,3];
     const vd=new BABYLON.VertexData();vd.positions=p;vd.indices=ix;vd.normals=[];BABYLON.VertexData.ComputeNormals(p,ix,vd.normals);vd.applyToMesh(mesh,true);
     mesh.material=material;mesh.isVisible=false;mesh.isPickable=false;return mesh;
   }
-  const grassBladeA=makeBlade("grass blade source A",grassBladeMat),grassBladeB=makeBlade("grass blade source B",grassBladeMat2),grassA=[],grassB=[];
-  for(let i=0;i<3600;i++){
-    const x=(rand()-.5)*820,z=(rand()-.5)*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
-    if(r>.89||r<.34||(x>38&&x<245&&z>-150&&z<35)||(x<-300&&z<-165)||riverDistance(x,z)<13)continue;
+  const grassBladeA=makeBlade("grass blade source A",grassBladeMat),grassBladeB=makeBlade("grass blade source B",grassBladeMat2);
+  const GRASS_COLS=10,GRASS_ROWS=8,GRASS_TOTAL=300000,grassChunks=Array.from({length:GRASS_COLS*GRASS_ROWS},()=>[[],[]]);
+  let grassPlaced=0,grassAttempts=0;
+  while(grassPlaced<GRASS_TOTAL&&grassAttempts<GRASS_TOTAL*8){
+    grassAttempts++;
+    const x=-410+rand()*820,z=-340+rand()*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
+    if(r>.90||r<.34||(x>38&&x<245&&z>-150&&z<35)||(x<-300&&z<-165)||riverDistance(x,z)<13)continue;
     const y=heightAt(x,z);if(y<1||y>55)continue;
-    if(Math.abs(z-285)<15&&x>0&&x<230)continue;
-    let nearRoad=false;for(let q=0;q<mainRoad.length-1;q++)if(segmentDistance(x,z,mainRoad[q],mainRoad[q+1])<9){nearRoad=true;break;}
+    if(Math.abs(z-285)<16&&x>0&&x<230)continue;
+    let nearRoad=false;for(let q=0;q<mainRoad.length-1;q++)if(segmentDistance(x,z,mainRoad[q],mainRoad[q+1])<10){nearRoad=true;break;}
     if(nearRoad)continue;
-    const scale=.55+rand()*.9,yaw=rand()*Math.PI*2;
+    const col=Math.min(GRASS_COLS-1,Math.floor((x+410)/82)),row=Math.min(GRASS_ROWS-1,Math.floor((z+340)/85));
+    const bucket=grassChunks[row*GRASS_COLS+col],scale=.55+rand()*.9,yaw=rand()*Math.PI*2;
     for(let blade=0;blade<3;blade++){
-      const a=yaw+blade*Math.PI/3,px=x+(rand()-.5)*.22,pz=z+(rand()-.5)*.22,m=composeTilt(px,y+.025,pz,scale,scale,scale,a,(rand()-.5)*.18);
-      (blade===1?grassB:grassA).push(m);
+      const a=yaw+blade*Math.PI/3,px=x+(rand()-.5)*.22,pz=z+(rand()-.5)*.22;
+      bucket[blade===1?1:0].push(composeTilt(px,y+.18,pz,scale,scale,scale,a,(rand()-.5)*.18));
     }
+    grassPlaced+=3;
   }
-  matrices(grassBladeA,grassA);matrices(grassBladeB,grassB);grassBladeA.isVisible=true;grassBladeB.isVisible=true;
+  const grassChunkMeshes=[];
+  grassChunks.forEach((bucket,index)=>{
+    const col=index%GRASS_COLS,row=Math.floor(index/GRASS_COLS),cx=-369+col*82,cz=-297.5+row*85;
+    for(let type=0;type<2;type++){
+      if(!bucket[type].length)continue;
+      const mesh=(type===0?grassBladeA:grassBladeB).clone("grass chunk "+index+" "+type);
+      mesh.isVisible=true;matrices(mesh,bucket[type]);grassChunkMeshes.push({mesh,x:cx,z:cz});
+    }
+  });
+  grassBladeA.dispose();grassBladeB.dispose();
+  let grassVisibilityTimer=0;
+  function updateGrassVisibility(dt){
+    grassVisibilityTimer-=dt;if(grassVisibilityTimer>0)return;grassVisibilityTimer=.35;
+    for(const chunk of grassChunkMeshes)chunk.mesh.isVisible=Math.hypot(chunk.x-player.position.x,chunk.z-player.position.z)<205;
+  }
 
   // PLAYER: grounded human character with separate body parts and a simple walk cycle.
   const player=new BABYLON.TransformNode("explorer grounded root",scene);
@@ -482,6 +502,60 @@
   for(const x of [-.085,.085]){const eye=BABYLON.MeshBuilder.CreateSphere("explorer eye",{diameter:.045,segments:6},scene);eye.parent=player;eye.position.set(x,2.015,.195);eye.material=eyeMat;}
   player.position.set(0,heightAt(0,-80),-80);camera.target=new BABYLON.Vector3(0,heightAt(0,-80)+1.6,-80);camera.radius=95;camera.alpha=-Math.PI/2;
 
+  // SHOVELS: three discoverable tools placed in different island regions.
+  const shovelHandleMat=mat("shovel wooden handles","#765033"),shovelMetalMat=mat("shovel steel blades","#879398",.48);
+  const shovelSpots=[[-250,-125],[-18,245],[300,-115]];
+  const shovelObjects=shovelSpots.map(([x,z],i)=>{
+    const root=new BABYLON.TransformNode("hidden shovel "+i,scene);root.position.set(x,heightAt(x,z)+.18,z);
+    const handle=BABYLON.MeshBuilder.CreateCylinder("shovel handle "+i,{height:1.45,diameter:.095,tessellation:7},scene);handle.parent=root;handle.position.y=.78;handle.material=shovelHandleMat;
+    const blade=BABYLON.MeshBuilder.CreateBox("shovel blade "+i,{width:.38,height:.48,depth:.08},scene);blade.parent=root;blade.position.y=.12;blade.material=shovelMetalMat;
+    return {root,x,z,taken:false};
+  });
+  let hasShovel=false,digMode=false,woodCount=0,stoneCount=0,digCount=0,jumpVelocity=0,jumpHeight=0;
+  const status=document.getElementById("gameStatus");
+  const showStatus=message=>{if(status)status.textContent=message;};
+  const nearestShovel=()=>shovelObjects.filter(o=>!o.taken).sort((a,b)=>Math.hypot(a.x-player.position.x,a.z-player.position.z)-Math.hypot(b.x-player.position.x,b.z-player.position.z))[0];
+  document.getElementById("pickupButton").addEventListener("click",()=>{
+    const found=nearestShovel();
+    if(found&&Math.hypot(found.x-player.position.x,found.z-player.position.z)<6){found.taken=true;found.root.setEnabled(false);hasShovel=true;showStatus("Лопата найдена! Теперь можно копать.");}
+    else showStatus("Подойди ближе к одной из трёх лопат.");
+  });
+  document.getElementById("digModeButton").addEventListener("click",()=>{
+    digMode=!digMode;document.getElementById("digModeButton").textContent=digMode?"Копание: ВКЛ":"Копание: ВЫКЛ";
+    showStatus(digMode?"Режим копания включён. Нажми «Копать».":"Режим ходьбы включён.");
+  });
+  const dugPatches=[];
+  document.getElementById("digButton").addEventListener("click",()=>{
+    if(!digMode){showStatus("Сначала включи режим копания.");return;}
+    if(!hasShovel){showStatus("Найди одну из трёх лопат на острове.");return;}
+    if(jumpHeight>.15){showStatus("Нужно стоять на земле, чтобы копать.");return;}
+    const x=player.position.x+Math.sin(player.rotation.y)*1.15,z=player.position.z+Math.cos(player.rotation.y)*1.15,y=heightAt(x,z)+.06;
+    const hole=BABYLON.MeshBuilder.CreateCylinder("fresh dug soil "+digCount,{height:.08,diameter:1.55,tessellation:12},scene);
+    hole.position.set(x,y,z);hole.material=mat("dug dark earth "+digCount,"#42382b");hole.isPickable=false;dugPatches.push(hole);
+    const mound=BABYLON.MeshBuilder.CreateSphere("loose soil pile "+digCount,{diameter:1.05,segments:6},scene);
+    mound.scaling.set(1,.34,.75);mound.position.set(x+1.05,y+.18,z-.35);mound.material=mat("loose earth "+digCount,"#806044");mound.isPickable=false;dugPatches.push(mound);
+    digCount++;if(digCount%3===0){woodCount+=2;showStatus("Нашёл древесину! Доски: "+woodCount+" · камень: "+stoneCount);}
+    else if(digCount%2===0){stoneCount++;showStatus("Нашёл камень! Доски: "+woodCount+" · камень: "+stoneCount);}
+    else showStatus("Копаешь землю… Доски: "+woodCount+" · камень: "+stoneCount);
+    if(dugPatches.length>24){dugPatches.splice(0,2).forEach(o=>o.dispose());}
+  });
+  document.getElementById("jumpButton").addEventListener("click",()=>{
+    if(jumpHeight<=.02)jumpVelocity=7.2;
+  });
+  document.getElementById("boatButton").addEventListener("click",()=>{
+    if(woodCount<8){showStatus("Для лодки нужно 8 досок. Ищи их копая землю.");return;}
+    const x=player.position.x,z=player.position.z,r=Math.sqrt((x/430)**2+(z/350)**2);
+    if(r<.76){showStatus("Подойди к берегу, чтобы построить лодку.");return;}
+    woodCount-=8;
+    const outward=Math.atan2(z,x),bx=x+Math.cos(outward)*12,bz=z+Math.sin(outward)*12;
+    const boatMat=mat("handmade wooden boat","#765039",.72),boatTrim=mat("boat inner boards","#b28a5e",.82);
+    const boat=BABYLON.MeshBuilder.CreateBox("built wooden boat hull",{width:3.2,height:.7,depth:7.4},scene);
+    boat.position.set(bx,-4.9,bz);boat.rotation.y=-outward;boat.material=boatMat;
+    const seat=BABYLON.MeshBuilder.CreateBox("boat cross seat",{width:2.5,height:.16,depth:.35},scene);seat.position.set(bx,-4.45,bz);seat.rotation.y=-outward;seat.material=boatTrim;
+    const bow=BABYLON.MeshBuilder.CreateCylinder("boat bow cap",{height:.35,diameter:2.4,tessellation:8},scene);bow.position.set(bx,-4.62,bz+Math.sin(outward)*2.9);bow.rotation.x=Math.PI/2;bow.material=boatTrim;
+    showStatus("Лодка построена у берега! Осталось досок: "+woodCount);
+  });
+
   // Touch controls.
   const joystick=document.getElementById("joystick"),stick=document.getElementById("stick"),input={x:0,y:0};let joyPointer=null;
   function joyMove(e){const r=joystick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,max=34,len=Math.hypot(dx,dy)||1;if(len>max){dx=dx/len*max;dy=dy/len*max;}stick.style.transform="translate("+dx+"px,"+dy+"px)";input.x=dx/max;input.y=dy/max;}
@@ -494,7 +568,10 @@
     const dt=Math.min(engine.getDeltaTime()/1000,.04),forward=input.y*-1+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=input.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
     let walking=false;
     if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(13*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);player.rotation.y=Math.atan2(move.x,move.z);walking=true;}
-    player.position.y=heightAt(player.position.x,player.position.z);
+    const groundY=heightAt(player.position.x,player.position.z);
+    if(jumpHeight>0||jumpVelocity>0){jumpHeight+=jumpVelocity*dt;jumpVelocity-=18*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;}}
+    player.position.y=groundY+jumpHeight;
+    updateGrassVisibility(dt);
     const walkPhase=performance.now()*.009,step=walking?Math.sin(walkPhase)*.48:0;
     legL.rotation.x=step;legR.rotation.x=-step;armL.rotation.x=-step*.72;armR.rotation.x=step*.72;
     torso.position.y=1.18+(walking?Math.abs(Math.sin(walkPhase*2))*.035:0);
