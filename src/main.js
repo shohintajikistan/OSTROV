@@ -626,6 +626,6 @@
   document.getElementById("closeSettings").addEventListener("click",()=>document.getElementById("settings").classList.add("hidden"));
   document.getElementById("hud").classList.remove("hidden");
   scene.executeWhenReady(()=>{document.getElementById("loading").classList.add("done");setTimeout(()=>document.getElementById("loading").remove(),600);});
-  engine.runRenderLoop(()=>scene.render());buildGrass().catch(error=>{console.error("Grass generation failed",error);showStatus("Ошибка загрузки растительности: "+error.message);});window.addEventListener("resize",()=>engine.resize());
+  engine.runRenderLoop(()=>scene.render());window.addEventListener("resize",()=>engine.resize());
   document.addEventListener("visibilitychange",()=>{if(document.hidden)engine.stopRenderLoop();else engine.runRenderLoop(()=>scene.render());});
 })();
