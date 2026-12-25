@@ -8,13 +8,14 @@
   scene.skipPointerMovePicking=true;
   scene.imageProcessingConfiguration.toneMappingEnabled=true;
   scene.imageProcessingConfiguration.toneMappingType=BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-  scene.imageProcessingConfiguration.exposure=1.05;scene.imageProcessingConfiguration.contrast=1.1;
+  scene.imageProcessingConfiguration.exposure=1.08;scene.imageProcessingConfiguration.contrast=1.16;scene.imageProcessingConfiguration.vignetteEnabled=true;scene.imageProcessingConfiguration.vignetteWeight=.22;scene.imageProcessingConfiguration.vignetteStretch=.18;scene.imageProcessingConfiguration.vignetteColor=new BABYLON.Color4(0,0,0,1);scene.imageProcessingConfiguration.vignetteBlendMode=BABYLON.ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
   scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;scene.fogColor=new BABYLON.Color3(.62,.79,.86);scene.fogDensity=.00075;
 
   const camera=new BABYLON.ArcRotateCamera("camera",-Math.PI/2,1.12,115,new BABYLON.Vector3(0,5,0),scene);
-  camera.lowerRadiusLimit=13;camera.upperRadiusLimit=58;camera.lowerBetaLimit=.25;camera.upperBetaLimit=1.48;
-  camera.wheelPrecision=38;camera.panningSensibility=0;camera.attachControl(canvas,true);
+  camera.lowerRadiusLimit=14;camera.upperRadiusLimit=52;camera.lowerBetaLimit=.3;camera.upperBetaLimit=1.42;
+  camera.wheelPrecision=38;camera.panningSensibility=0;camera.inertia=0;camera.minZ=.1;camera.maxZ=1800;camera.fov=.82;
   camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
+  const cinematicPipeline=new BABYLON.DefaultRenderingPipeline("OSTROV cinematic pipeline",true,scene,[camera]);cinematicPipeline.fxaaEnabled=true;cinematicPipeline.bloomEnabled=true;cinematicPipeline.bloomThreshold=.82;cinematicPipeline.bloomWeight=.11;cinematicPipeline.bloomKernel=48;cinematicPipeline.bloomScale=.35;cinematicPipeline.samples=1;
   const hemi=new BABYLON.HemisphericLight("skyLight",new BABYLON.Vector3(0,1,0),scene);hemi.intensity=.82;
   const sun=new BABYLON.DirectionalLight("sun",new BABYLON.Vector3(-.55,-1,-.35),scene);sun.position=new BABYLON.Vector3(280,420,220);sun.intensity=1.25;
 
@@ -128,13 +129,13 @@
   // Shared thin-instance helpers.
   const matrices=(mesh,items)=>{if(!items.length)return;const data=new Float32Array(items.length*16);items.forEach((m,i)=>m.copyToArray(data,i*16));mesh.thinInstanceSetBuffer("matrix",data,16,true);mesh.thinInstanceRefreshBoundingInfo(true);};
   const vegetationChunks=[];let vegetationVisibilityTimer=0;
-  function chunkedInstances(source,items,prefix,chunkSize=82){
+  function chunkedInstances(source,items,prefix,chunkSize=82,lod="mid"){
     const groups=new Map();
     for(const matrix of items){const p=matrix.getTranslation(),cx=Math.floor(p.x/chunkSize),cz=Math.floor(p.z/chunkSize),key=cx+":"+cz;if(!groups.has(key))groups.set(key,{cx,cz,items:[]});groups.get(key).items.push(matrix);}
-    for(const [key,g] of groups){const part=source.clone(prefix+" chunk "+key);part.isVisible=false;part.isPickable=false;matrices(part,g.items);vegetationChunks.push({mesh:part,x:(g.cx+.5)*chunkSize,z:(g.cz+.5)*chunkSize});}
+    for(const [key,g] of groups){const part=source.clone(prefix+" chunk "+key);part.isVisible=false;part.isPickable=false;matrices(part,g.items);vegetationChunks.push({mesh:part,x:(g.cx+.5)*chunkSize,z:(g.cz+.5)*chunkSize,lod});}
     source.dispose();
   }
-  function updateVegetationVisibility(dt){vegetationVisibilityTimer-=dt;if(vegetationVisibilityTimer>0)return;vegetationVisibilityTimer=.25;for(const chunk of vegetationChunks)chunk.mesh.isVisible=Math.hypot(chunk.x-player.position.x,chunk.z-player.position.z)<125;}
+  function updateVegetationVisibility(dt){vegetationVisibilityTimer-=dt;if(vegetationVisibilityTimer>0)return;vegetationVisibilityTimer=.18;for(const chunk of vegetationChunks){const d=Math.hypot(chunk.x-player.position.x,chunk.z-player.position.z);chunk.mesh.isVisible=chunk.lod==="high"?d<78:chunk.lod==="far"?d>=150&&d<310:d<190;}}
   const compose=(x,y,z,sx,sy,sz,rot=0)=>BABYLON.Matrix.Compose(new BABYLON.Vector3(sx,sy,sz),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,y,z));
   const composeTilt=(x,y,z,sx,sy,sz,yaw,pitch)=>BABYLON.Matrix.Compose(new BABYLON.Vector3(sx,sy,sz),BABYLON.Quaternion.RotationYawPitchRoll(yaw,pitch,0),new BABYLON.Vector3(x,y,z));
   function sharedBox(name,w,h,d,material){const m=BABYLON.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.material=material;m.position.y=-1000;m.isVisible=false;m.isPickable=false;return m;}
@@ -177,7 +178,10 @@
     mesh.updateVerticesData(BABYLON.VertexBuffer.NormalKind,normals);
   }
   roughenCanopy(crown,.95,.7);roughenCanopy(crown2,1.2,2.1);
-  const trunkM=[],crownM=[],crown2M=[];
+  const trunkM=[],crownM=[],crown2M=[],branchM=[],leafClusterM=[],farCrownM=[];
+  const branchSource=BABYLON.MeshBuilder.CreateCylinder("tree branch detail source",{height:1,diameterTop:.07,diameterBottom:.24,tessellation:7},scene);branchSource.material=trunkMat;branchSource.isVisible=false;
+  const leafCluster=BABYLON.MeshBuilder.CreateIcoSphere("tree 3D foliage cluster source",{radius:1,subdivisions:2},scene);leafCluster.material=forest;leafCluster.isVisible=false;roughenCanopy(leafCluster,1.35,3.7);
+  const farCanopy=BABYLON.MeshBuilder.CreateIcoSphere("tree distant LOD canopy source",{radius:1,subdivisions:1},scene);farCanopy.material=forest;farCanopy.isVisible=false;
   for(let i=0;i<1550;i++){
     const x=(rand()-.5)*820,z=(rand()-.5)*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
     if(r>.91||r<.40|| (x>40&&x<245&&z>-145&&z<30))continue;
@@ -186,8 +190,11 @@
     trunkM.push(compose(x,y+2.4*s,z,s,s,s,rot));
     crownM.push(compose(x,y+5*s,z,s,s,s,rot));
     crown2M.push(compose(x+.4*s,y+6*s,z,s*.7,s*.7,s*.7,rot+.4));
+    farCrownM.push(compose(x,y+5.2*s,z,s*1.75,s*1.2,s*1.75,rot));
+    for(let b=0;b<4;b++){const a=rot+b*Math.PI/2,reach=1.05*s;branchM.push(composeTilt(x+Math.cos(a)*.58*s,y+4.05*s,z+Math.sin(a)*.58*s,s*.2,s*1.55,s*.2,a,.48));leafClusterM.push(compose(x+Math.cos(a)*reach,y+(5.65+((b%2)*.42))*s,z+Math.sin(a)*reach,s*.82,s*.76,s*.82,a));}
   }
-  chunkedInstances(trunk,trunkM,"tree trunk");chunkedInstances(crown,crownM,"tree crown");chunkedInstances(crown2,crown2M,"tree crown highlight");
+  chunkedInstances(trunk,trunkM,"tree trunk",82,"mid");chunkedInstances(crown,crownM,"tree crown",82,"mid");chunkedInstances(crown2,crown2M,"tree crown highlight",82,"mid");
+  chunkedInstances(branchSource,branchM,"tree 3D branches",82,"high");chunkedInstances(leafCluster,leafClusterM,"tree 3D foliage",82,"high");chunkedInstances(farCanopy,farCrownM,"tree distant canopy LOD",82,"far");
 
   // Additional tree species: taller pines, wide-canopy deciduous trees and golden autumn trees.
   const pineMat=mat("deep tropical canopy","#245b35"),autumnMat=mat("unused warm foliage","#477747"),leafMat=mat("fresh tropical broadleaf canopy","#356f39");
@@ -552,7 +559,7 @@
 
   // Touch controls.
   const joystick=document.getElementById("joystick"),stick=document.getElementById("stick"),input={x:0,y:0};let joyPointer=null;
-  function joyMove(e){const r=joystick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,max=34,len=Math.hypot(dx,dy)||1;if(len>max){dx=dx/len*max;dy=dy/len*max;}stick.style.transform="translate("+dx+"px,"+dy+"px)";input.x=dx/max;input.y=dy/max;}
+  function joyMove(e){e.preventDefault();e.stopPropagation();const r=joystick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,max=34,len=Math.hypot(dx,dy)||1;if(len>max){dx=dx/len*max;dy=dy/len*max;}stick.style.transform="translate("+dx+"px,"+dy+"px)";input.x=dx/max;input.y=dy/max;}
   joystick.addEventListener("pointerdown",e=>{joyPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);joyMove(e);});
   joystick.addEventListener("pointermove",e=>{if(e.pointerId===joyPointer)joyMove(e);});
   const joyEnd=e=>{if(e.pointerId===joyPointer){joyPointer=null;input.x=0;input.y=0;stick.style.transform="";}};
@@ -561,8 +568,8 @@
   scene.onBeforeRenderObservable.add(()=>{
     const dt=Math.min(engine.getDeltaTime()/1000,.04),forward=input.y*-1+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=input.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
     let walking=false;
-    if(boating&&activeBoat){if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();activeBoat.position.addInPlace(move.scale(24*dt));activeBoat.rotation.y=Math.atan2(move.x,move.z);}}
-    else if(Math.abs(forward)+Math.abs(side)>.02){const oldX=player.position.x,oldZ=player.position.z;const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(13*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);if(groundAt(player.position.x,player.position.z)<0){player.position.x=oldX;player.position.z=oldZ;}player.rotation.y=Math.atan2(move.x,move.z);walking=true;}
+    if(boating&&activeBoat){if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(-Math.cos(camera.alpha),0,-Math.sin(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();activeBoat.position.addInPlace(move.scale(24*dt));activeBoat.rotation.y=Math.atan2(move.x,move.z);}}
+    else if(Math.abs(forward)+Math.abs(side)>.02){const oldX=player.position.x,oldZ=player.position.z;const f=new BABYLON.Vector3(-Math.cos(camera.alpha),0,-Math.sin(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(13*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);if(groundAt(player.position.x,player.position.z)<0){player.position.x=oldX;player.position.z=oldZ;}player.rotation.y=Math.atan2(move.x,move.z);walking=true;}
     const groundY=groundAt(player.position.x,player.position.z);
     if(jumpHeight>0||jumpVelocity>0){jumpHeight+=jumpVelocity*dt;jumpVelocity-=18*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;}}
     player.position.y=groundY+jumpHeight;
@@ -574,7 +581,7 @@
     const followTarget=boating&&activeBoat?activeBoat.position.add(new BABYLON.Vector3(0,2,0)):player.position.add(new BABYLON.Vector3(0,1.65,0));
     camera.target=BABYLON.Vector3.Lerp(camera.target,followTarget,Math.min(1,dt*5));
     const followHeading=boating&&activeBoat?activeBoat.rotation.y:player.rotation.y;
-    const desiredAlpha=followHeading-Math.PI/2;
+    const desiredAlpha=-Math.PI/2-followHeading;
     const alphaDelta=((desiredAlpha-camera.alpha+Math.PI*3)%(Math.PI*2))-Math.PI;
     camera.alpha+=alphaDelta*Math.min(1,dt*5);
     const taskText=document.getElementById("questProgress");if(taskText)taskText.textContent="Лопата: "+(hasShovel?"есть":"найди на острове")+" · Доски: "+woodCount+" · Камень: "+stoneCount+" · Железо: "+ironCount+" · "+(boating?"В лодке":"На суше");
@@ -614,7 +621,7 @@
   let shadowGenerator=null;
   function applyQuality(level){
     const s={low:{scale:1.7,hemi:.9,sun:.95},medium:{scale:1.35,hemi:.82,sun:1.2},high:{scale:1.05,hemi:.78,sun:1.35}}[level];
-    engine.setHardwareScalingLevel(s.scale);hemi.intensity=s.hemi;sun.intensity=s.sun;scene.fogDensity=level==="low"?.0011:.00075;
+    engine.setHardwareScalingLevel(s.scale);hemi.intensity=s.hemi;sun.intensity=s.sun;scene.fogDensity=level==="low"?.0011:level==="high"?.00058:.00072;cinematicPipeline.bloomEnabled=level!=="low";cinematicPipeline.bloomWeight=level==="high"?.15:.09;
     if(shadowGenerator){shadowGenerator.dispose();shadowGenerator=null;}
     if(shadowToggle.checked&&level!=="low"){shadowGenerator=new BABYLON.ShadowGenerator(level==="high"?1024:512,sun);shadowGenerator.useBlurExponentialShadowMap=true;shadowGenerator.blurKernel=level==="high"?12:6;[torso,pelvis,head,neck,armL,armR,legL,legR,bootL,bootR].forEach(part=>shadowGenerator.addShadowCaster(part));
       wreckShadowMeshes.forEach(m=>shadowGenerator.addShadowCaster(m));
