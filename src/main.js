@@ -12,7 +12,7 @@
   scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;scene.fogColor=new BABYLON.Color3(.62,.79,.86);scene.fogDensity=.00075;
 
   const camera=new BABYLON.ArcRotateCamera("camera",-Math.PI/2,1.12,115,new BABYLON.Vector3(0,5,0),scene);
-  camera.lowerRadiusLimit=22;camera.upperRadiusLimit=135;camera.lowerBetaLimit=.25;camera.upperBetaLimit=1.48;
+  camera.lowerRadiusLimit=13;camera.upperRadiusLimit=58;camera.lowerBetaLimit=.25;camera.upperBetaLimit=1.48;
   camera.wheelPrecision=38;camera.panningSensibility=0;camera.attachControl(canvas,true);
   camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
   const hemi=new BABYLON.HemisphericLight("skyLight",new BABYLON.Vector3(0,1,0),scene);hemi.intensity=.82;
@@ -190,7 +190,7 @@
   chunkedInstances(trunk,trunkM,"tree trunk");chunkedInstances(crown,crownM,"tree crown");chunkedInstances(crown2,crown2M,"tree crown highlight");
 
   // Additional tree species: taller pines, wide-canopy deciduous trees and golden autumn trees.
-  const pineMat=mat("deep pine needles","#31583b"),autumnMat=mat("golden autumn leaves","#a88a43"),leafMat=mat("fresh broadleaf canopy","#477747");
+  const pineMat=mat("deep tropical canopy","#245b35"),autumnMat=mat("unused warm foliage","#477747"),leafMat=mat("fresh tropical broadleaf canopy","#356f39");
   const pineTrunk=BABYLON.MeshBuilder.CreateCylinder("pine trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene),pineCrown=BABYLON.MeshBuilder.CreateCylinder("pine crown source",{height:8,diameterTop:.12,diameterBottom:5.2,tessellation:7},scene);
   pineTrunk.material=trunkMat;pineCrown.material=pineMat;pineTrunk.isVisible=false;pineCrown.isVisible=false;
   roughenCanopy(pineCrown,.35,1.4);
@@ -209,18 +209,10 @@
       return [x,z,y];
     }return null;
   }
-  for(let i=0;i<520;i++){
+  for(let i=0;i<300;i++){
     const site=treeSite();if(!site)continue;const [x,z,y]=site,s=1.05+rand()*.8,rot=rand()*Math.PI*2;
-    if(i%3===0){
-      pineTrunks.push(compose(x,y+2.8*s,z,s*.72,s*1.15,s*.72,rot));
-      pineCrowns.push(compose(x,y+6.8*s,z,s,s,s,rot));
-    }else if(i%3===1){
-      broadTrunks.push(compose(x,y+2.8*s,z,s*.75,s*1.15,s*.75,rot));
-      broadCrowns.push(compose(x,y+6.0*s,z,s*1.25,s*1.1,s*1.25,rot));
-    }else{
-      autumnTrunks.push(compose(x,y+2.8*s,z,s*.75,s*1.15,s*.75,rot));
-      autumnCrowns.push(compose(x,y+6.0*s,z,s*1.3,s*1.12,s*1.3,rot));
-    }
+    broadTrunks.push(compose(x,y+2.8*s,z,s*.75,s*1.15,s*.75,rot));
+    broadCrowns.push(compose(x,y+6.0*s,z,s*1.35,s*1.16,s*1.35,rot));
   }
   chunkedInstances(pineTrunk,pineTrunks,"pine trunk");chunkedInstances(pineCrown,pineCrowns,"pine crown");
   chunkedInstances(broadTrunk,broadTrunks,"broadleaf trunk");chunkedInstances(broadCrown,broadCrowns,"broadleaf crown");
@@ -278,7 +270,7 @@
       return [x,z,y];
     }return null;
   }
-  for(let i=0;i<92;i++){
+  for(let i=0;i<160;i++){
     const site=tropicalSite();if(!site)continue;
     const [x,z,y]=site,s=.85+rand()*.65,h=17+rand()*8,lean=(rand()-.5)*.14;
     palmTrunkM.push(composeTilt(x,y+h*.5,z,.72*s,h,.72*s,rand()*Math.PI*2,lean));
@@ -288,7 +280,7 @@
       palmLeafM.push(composeTilt(x+Math.cos(a)*2.2*s,y+h*.91,z+Math.sin(a)*2.2*s,3.1*s,7.4*s,.22*s,a,tilt));
     }
   }
-  for(let i=0;i<76;i++){
+  for(let i=0;i<180;i++){
     const site=tropicalSite();if(!site)continue;
     const [x,z,y]=site,s=.85+rand()*.65,h=5.5+rand()*2.8;
     bananaStemM.push(compose(x,y+h*.5,z,.9*s,h,.9*s,rand()*Math.PI*2));
@@ -298,13 +290,13 @@
       bananaLeafM.push(composeTilt(x+Math.cos(a)*1.1*s,y+h*.86,z+Math.sin(a)*1.1*s,2.3*s,5.2*s,.18*s,a,.28+rand()*.35));
     }
   }
-  for(let i=0;i<48;i++){
+  for(let i=0;i<72;i++){
     const site=tropicalSite();if(!site)continue;
     const [x,z,y]=site,s=1+rand()*.55,h=16+rand()*9;
     acaciaTrunkM.push(compose(x,y+h*.5,z,.8*s,h,.8*s,rand()*Math.PI*2));
     acaciaCrownM.push(compose(x,y+h*.94,z,9.5*s,3.2*s,8*s,rand()*Math.PI*2));
   }
-  for(let i=0;i<24;i++){
+  for(let i=0;i<12;i++){
     const site=tropicalSite();if(!site)continue;
     const [x,z,y]=site,s=1+rand()*.55,h=13+rand()*8;
     baobabTrunkM.push(compose(x,y+h*.5,z,5.2*s,h,5.2*s,rand()*Math.PI*2));
@@ -314,6 +306,31 @@
   chunkedInstances(bananaStem,bananaStemM,"banana tree stem");chunkedInstances(bananaLeafGeo,bananaLeafM,"banana leaf");
   chunkedInstances(acaciaTrunk,acaciaTrunkM,"african acacia trunk");chunkedInstances(acaciaCrown,acaciaCrownM,"african acacia crown");
   chunkedInstances(baobabTrunk,baobabTrunkM,"african baobab trunk");chunkedInstances(baobabCrown,baobabCrownM,"african baobab crown");
+
+  // Dense tropical undergrowth: layered shrubs and fern fans, batched as thin instances.
+  const shrubMat=mat("deep tropical shrub leaves","#245b32",.94),fernMat=mat("rainforest fern green","#397b43",.88);
+  const shrubSource=BABYLON.MeshBuilder.CreateSphere("tropical shrub source",{diameter:1,segments:5},scene);
+  shrubSource.material=shrubMat;shrubSource.isVisible=false;shrubSource.isPickable=false;roughenCanopy(shrubSource,1.15,6.4);
+  const fernLeafGeo=makeLongLeaf("fern leaf blade geometry",fernMat);
+  const shrubM=[],fernM=[];
+  for(let i=0;i<1550;i++){
+    const site=tropicalSite();if(!site)continue;
+    const [x,z,y]=site,s=.85+rand()*.75;
+    for(let b=0;b<3;b++){
+      const a=rand()*Math.PI*2,d=.45+rand()*1.15,k=.8+rand()*.65;
+      shrubM.push(compose(x+Math.cos(a)*d,y+.55*s*k,z+Math.sin(a)*d,1.45*s*k,1.05*s*k,1.35*s*k,rand()*Math.PI*2));
+    }
+  }
+  for(let i=0;i<720;i++){
+    const site=tropicalSite();if(!site)continue;
+    const [x,z,y]=site,s=.8+rand()*.8,yaw=rand()*Math.PI*2;
+    for(let f=0;f<6;f++){
+      const a=yaw+f*Math.PI/3,tilt=.78+rand()*.24;
+      fernM.push(composeTilt(x+Math.cos(a)*.28*s,y+.04,z+Math.sin(a)*.28*s,1.5*s,4.1*s,.2*s,a,tilt));
+    }
+  }
+  chunkedInstances(shrubSource,shrubM,"tropical shrub");
+  chunkedInstances(fernLeafGeo,fernM,"fern leaf");
 
   // Rocky outcrops, shoreline stones and scattered cliff debris add scale to the landscape.
   const boulderSource=BABYLON.MeshBuilder.CreateIcoSphere("boulder source",{radius:1,subdivisions:1},scene);
@@ -503,7 +520,11 @@
     legL.rotation.x=step;legR.rotation.x=-step;armL.rotation.x=-step*.72;armR.rotation.x=step*.72;
     torso.position.y=1.18+(walking?Math.abs(Math.sin(walkPhase*2))*.035:0);
     const followTarget=boating&&activeBoat?activeBoat.position.add(new BABYLON.Vector3(0,2,0)):player.position.add(new BABYLON.Vector3(0,1.65,0));
-    camera.target=BABYLON.Vector3.Lerp(camera.target,followTarget,Math.min(1,dt*4));
+    camera.target=BABYLON.Vector3.Lerp(camera.target,followTarget,Math.min(1,dt*5));
+    const followHeading=boating&&activeBoat?activeBoat.rotation.y:player.rotation.y;
+    const desiredAlpha=followHeading-Math.PI/2;
+    const alphaDelta=((desiredAlpha-camera.alpha+Math.PI*3)%(Math.PI*2))-Math.PI;
+    camera.alpha+=alphaDelta*Math.min(1,dt*5);
     const taskText=document.getElementById("questProgress");if(taskText)taskText.textContent="Лопата: "+(hasShovel?"есть":"найди на острове")+" · Доски: "+woodCount+" · Камень: "+stoneCount+" · Железо: "+ironCount+" · "+(boating?"В лодке":"На суше");
     const t=performance.now()*.001;if(document.getElementById("wind").checked){crown.rotation.z=Math.sin(t*.7)*.012;crown2.rotation.z=Math.sin(t*.7+.4)*.016;}
     water.albedoColor.set(.055+.018*Math.sin(t*.3),.48+.045*Math.sin(t*.25),.54+.045*Math.sin(t*.2));
@@ -512,7 +533,7 @@
 
   // WILDERNESS STORY: the explorer survived a shipwreck and starts with nothing.
   // Hide all old civilization and built infrastructure; keep terrain, vegetation, rocks, water and survival items.
-  const wildernessKeep=/^(OSTROV island terrain|ocean|coastal sand|white foamy shoreline|winding river|tree |tree trunk source|tree crown source|tree crown highlight source|pine |pine trunk source|pine crown source|broadleaf |broadleaf trunk source|broadleaf canopy source|autumn |autumn trunk source|autumn canopy source|palm tree |palm leaf |banana tree |banana leaf |african acacia |african baobab |fruit tree |fruit tree trunk source|fruit tree canopy source|boulder |warm boulder source|grass blade|grass chunk|hidden shovel|shovel handle|shovel blade|distant resource island|distant island raised ground|remote resource |explorer )/i;
+  const wildernessKeep=/^(OSTROV island terrain|ocean|coastal sand|white foamy shoreline|winding river|tree |tree trunk source|tree crown source|tree crown highlight source|pine |pine trunk source|pine crown source|broadleaf |broadleaf trunk source|broadleaf canopy source|autumn |autumn trunk source|autumn canopy source|palm tree |palm leaf |banana tree |banana leaf |african acacia |african baobab |fruit tree |fruit tree trunk source|fruit tree canopy source|tropical shrub |fern leaf |boulder |warm boulder source|grass blade|grass chunk|hidden shovel|shovel handle|shovel blade|distant resource island|distant island raised ground|remote resource |explorer )/i;
   for(const mesh of scene.meshes){
     if(!wildernessKeep.test(mesh.name))mesh.setEnabled(false);
   }
@@ -535,7 +556,7 @@
   // The survivor wakes beside the wreck, not in an already-built town.
   player.position.set(375,heightAt(375,0),0);
   camera.target=new BABYLON.Vector3(375,heightAt(375,0)+1.6,0);
-  camera.radius=80;
+  camera.radius=27;
 
   const quality=document.getElementById("quality"),shadowToggle=document.getElementById("shadows"),stats=document.getElementById("stats");
   let shadowGenerator=null;
