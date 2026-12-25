@@ -23,7 +23,7 @@ function base(){
 }
 function stamp(m){
  const {x,y,t,s=1,id=0}=m;ctx.save();ctx.translate(x,y);ctx.scale(s,s);
- if(t==="mountain"){
+ if(t==="island"){const r=34+size*8;ctx.fillStyle="#d8c58f";ctx.beginPath();ctx.ellipse(0,0,r*1.4,r,-.2,0,7);ctx.fill();ctx.fillStyle="#579348";ctx.beginPath();ctx.ellipse(0,-2,r*1.1,r*.72,-.2,0,7);ctx.fill();ctx.fillStyle="#8fbd62";ctx.beginPath();ctx.arc(-8,-8,9,0,7);ctx.fill();\n }else if(t==="mountain"){
   const h=28+size*5;ctx.fillStyle="#53645a";ctx.beginPath();ctx.moveTo(-h,-8);ctx.lineTo(-h*.55,-h);ctx.lineTo(-h*.12,-h*.4);ctx.lineTo(h*.35,-h*1.18);ctx.lineTo(h,-4);ctx.lineTo(h*.7,13);ctx.lineTo(-h*.7,13);ctx.closePath();ctx.fill();ctx.fillStyle="#e5e8d8";ctx.beginPath();ctx.moveTo(-h*.55,-h);ctx.lineTo(-h*.12,-h*.4);ctx.lineTo(-h*.02,-h*.57);ctx.lineTo(h*.35,-h*1.18);ctx.lineTo(h*.1,-h*.36);ctx.lineTo(-h*.12,-h*.4);ctx.closePath();ctx.fill();ctx.fillStyle="#3a5145";ctx.fillRect(-h*.7,8,h*1.4,8);
  }else if(t==="hill"){
   const r=24+size*5;let g=ctx.createRadialGradient(-8,-10,2,0,0,r);g.addColorStop(0,"#9bc66a");g.addColorStop(1,"#477c42");ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,0,r*1.25,r*.72,-.2,0,7);ctx.fill();
@@ -41,13 +41,13 @@ function stamp(m){
   else{ctx.strokeStyle="#8b6839";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,20);ctx.quadraticCurveTo(7,-8,0,-23);ctx.stroke();for(let a=-2.8;a<3.2;a+=.8){ctx.strokeStyle="#34824a";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,-22);ctx.quadraticCurveTo(Math.cos(a)*22,-27+Math.sin(a)*5,Math.cos(a)*34,-16+Math.sin(a)*16);ctx.stroke();}}
  }else if(t==="rock"){
   ctx.fillStyle="#788078";ctx.beginPath();ctx.moveTo(-22,8);ctx.lineTo(-14,-12);ctx.lineTo(1,-19);ctx.lineTo(20,-5);ctx.lineTo(24,10);ctx.lineTo(-10,15);ctx.closePath();ctx.fill();ctx.fillStyle="#c0c7b7";ctx.beginPath();ctx.moveTo(-14,-12);ctx.lineTo(1,-19);ctx.lineTo(8,-6);ctx.lineTo(-5,-1);ctx.closePath();ctx.fill();
- }else if(t==="erase"){ctx.globalCompositeOperation="destination-out";ctx.beginPath();ctx.arc(0,0,30+size*7,0,7);ctx.fill();}
+ }
  ctx.restore();
 }
 function inside(x,y){let dx=(x-500)/390,dy=(y-350)/260;return dx*dx+dy*dy<1.04;}
 function render(){base();marks.forEach(stamp);document.getElementById("objectCount").textContent="Объектов: "+marks.length;}
 function snapshot(){undo.push(JSON.stringify(marks));if(undo.length>25)undo.shift();}
-function addAt(x,y){if(!inside(x,y)&&selected!=="island")return;let count=selected==="island"?0:1; if(!count)return;marks.push({x,y,t:selected,s:.72+size*.16,id:marks.length+1});}
+function addAt(x,y){if(selected==="erase"){let radius=34+size*9;for(let i=marks.length-1;i>=0;i--){if(Math.hypot(marks[i].x-x,marks[i].y-y)<radius){marks.splice(i,1);break;}}return;}if(!inside(x,y)&&selected!=="island")return;marks.push({x,y,t:selected,s:.72+size*.16,id:marks.length+1});}
 function point(e){let r=canvas.getBoundingClientRect(),scale=Math.min(r.width/W,r.height/H),dw=W*scale,dh=H*scale,ox=(r.width-dw)/2,oy=(r.height-dh)/2;return{x:(e.clientX-r.left-ox)/scale,y:(e.clientY-r.top-oy)/scale};}
 canvas.addEventListener("pointerdown",e=>{drawing=true;canvas.setPointerCapture(e.pointerId);snapshot();let p=point(e);addAt(p.x,p.y);lastPoint=p;render();});
 canvas.addEventListener("pointermove",e=>{if(!drawing)return;let p=point(e);if(!lastPoint||Math.hypot(p.x-lastPoint.x,p.y-lastPoint.y)>23){addAt(p.x,p.y);lastPoint=p;render();}});
