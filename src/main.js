@@ -124,7 +124,7 @@
   const porchSource=sharedBox("porch awning source",1,1,1,mat("porch awning","#777b70"));
   const chimneySource=sharedBox("chimney source",1,1,1,mat("chimney brick","#875b4c"));
   const pitchedRoofA=sharedBox("pitched roof left source",1,1,1,roof),pitchedRoofB=sharedBox("pitched roof right source",1,1,1,roof2);
-  const bodies=[[],[],[]],roofs=[[],[]],windows=[],doors=[],trims=[],porches=[],chimneys=[],slopesA=[],slopesB=[];
+  const bodies=[[],[],[]],roofs=[[],[]],windows=[],doors=[],trims=[],porches=[],chimneys=[],slopesA=[],slopesB=[],cornerPosts=[],steps=[],gutters=[],roofDetails=[];
   let seed=49217;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
   function addHouse(x,z,scale=1,style=0,rot=0,kind=0){
     const y=heightAt(x,z),w=(8+rand()*5)*scale,d=(8+rand()*5)*scale,h=(5+rand()*4)*scale;
@@ -144,6 +144,16 @@
     const dp=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(0,y+.95*scale,z+d*.52),BABYLON.Matrix.Compose(new BABYLON.Vector3(1,1,1),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,0,z)));
     doors.push(compose(dp.x,dp.y,dp.z,.85*scale,1.9*scale,.18*scale,rot));
     porches.push(compose(x,y+.18*scale,z+d*.66,2.5*scale,.22*scale,1.8*scale,rot));
+    // Architectural finishing: corner pilasters, entrance steps, rain gutter and roof ridge.
+    for(const cx of [-1,1]){
+      const wx=x+Math.cos(rot)*cx*w*.49+Math.sin(rot)*d*.51;
+      const wz=z-Math.sin(rot)*cx*w*.49+Math.cos(rot)*d*.51;
+      cornerPosts.push(compose(wx,y+h*.5,wz,.22*scale,h*1.02,.24*scale,rot));
+    }
+    steps.push(compose(x,y+.16*scale,z+d*.73,1.8*scale,.28*scale,.75*scale,rot));
+    gutters.push(compose(x,y+h+.08*scale,z+d*.51,w*1.08,.16*scale,.2*scale,rot));
+    if(pitched)roofDetails.push(compose(x,y+h+.72*scale,z, w*1.12,.16*scale,.2*scale,rot));
+
     if(rand()>.42)chimneys.push(compose(x+w*.28,y+h+.9*scale,z-d*.22,.8*scale,2*scale,.8*scale,rot));
   }
   // Dense town: tighter plots and a mix of one- and two-storey buildings.
@@ -159,7 +169,13 @@
   }
   matrices(bodySource,bodies[0]);matrices(body2,bodies[1]);matrices(body3,bodies[2]);matrices(roofSource,roofs[0]);matrices(roofDark,roofs[1]);
   matrices(windowSource,windows);matrices(doorSource,doors);matrices(trimSource,trims);matrices(porchSource,porches);matrices(chimneySource,chimneys);matrices(pitchedRoofA,slopesA);matrices(pitchedRoofB,slopesB);
-  [bodySource,body2,body3,roofSource,roofDark,windowSource,doorSource,trimSource,porchSource,chimneySource,pitchedRoofA,pitchedRoofB].forEach(m=>m.isVisible=true);
+  const cornerSource=sharedBox("architectural corner trim source",1,1,1,trimSource.material);
+  const stepSource=sharedBox("entrance step source",1,1,1,concrete);
+  const gutterSource=sharedBox("rain gutter source",1,1,1,metal);
+  const ridgeSource=sharedBox("roof ridge cap source",1,1,1,roof2);
+  matrices(cornerSource,cornerPosts);matrices(stepSource,steps);matrices(gutterSource,gutters);matrices(ridgeSource,roofDetails);
+
+  [bodySource,body2,body3,roofSource,roofDark,windowSource,doorSource,trimSource,porchSource,chimneySource,pitchedRoofA,pitchedRoofB,cornerSource,stepSource,gutterSource,ridgeSource].forEach(m=>m.isVisible=true);
 
   // Sidewalks, painted lane dashes and street lights around the town.
   const sidewalkSource=sharedBox("sidewalk source",1,.24,1,mat("sidewalk concrete","#aaa99b"));
@@ -324,7 +340,9 @@
     const s={low:{scale:1.7,hemi:.9,sun:.95},medium:{scale:1.35,hemi:.82,sun:1.2},high:{scale:1.05,hemi:.78,sun:1.35}}[level];
     engine.setHardwareScalingLevel(s.scale);hemi.intensity=s.hemi;sun.intensity=s.sun;scene.fogDensity=level==="low"?.0011:.00075;
     if(shadowGenerator){shadowGenerator.dispose();shadowGenerator=null;}
-    if(shadowToggle.checked&&level!=="low"){shadowGenerator=new BABYLON.ShadowGenerator(level==="high"?1024:512,sun);shadowGenerator.useBlurExponentialShadowMap=true;shadowGenerator.blurKernel=level==="high"?12:6;shadowGenerator.addShadowCaster(player);player.receiveShadows=true;}
+    if(shadowToggle.checked&&level!=="low"){shadowGenerator=new BABYLON.ShadowGenerator(level==="high"?1024:512,sun);shadowGenerator.useBlurExponentialShadowMap=true;shadowGenerator.blurKernel=level==="high"?12:6;shadowGenerator.addShadowCaster(player);
+      [bodySource,body2,body3,roofSource,roofDark,pitchedRoofA,pitchedRoofB,warehouse,hangar,terminal,trunk,crown].forEach(m=>{if(m)shadowGenerator.addShadowCaster(m);});
+      player.receiveShadows=true;}
     stats.textContent="Режим: "+({low:"Эконом",medium:"Баланс",high:"Максимум"}[level])+" · большой остров · цель 30 FPS";
   }
   quality.addEventListener("change",()=>applyQuality(quality.value));shadowToggle.checked=false;shadowToggle.addEventListener("change",()=>applyQuality(quality.value));applyQuality("medium");
