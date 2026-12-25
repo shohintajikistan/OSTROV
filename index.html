@@ -1,73 +1,43 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#071b2b">
-  <title>OSTROV — Island World</title>
-  <link rel="stylesheet" href="./styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#071b2b">
+<title>OSTROV — Создай свой остров</title>
+<link rel="stylesheet" href="./styles.css?v=island-editor-01">
 </head>
-<body>
-  <canvas id="game"></canvas>
-  <div id="loading" class="overlay"><div class="brand">OSTROV</div><div class="loading-line"><span></span></div><div class="loading-caption">Создаём остров…</div></div>
-  <div id="hud" class="hud hidden">
-    <div class="topbar"><div class="logo">OSTROV</div><div class="top-actions"><button id="settingsToggle" class="glass">⚙ Настройки</button><button id="questToggle" class="glass">☰ Задания</button></div></div>
-    <div class="hint">Камера плавно следует за персонажем</div>
-    <div id="settings" class="settings glass hidden">
-      <div class="settings-title">Настройки графики <button id="closeSettings" aria-label="Закрыть">✕</button></div>
-      <label>Качество
-        <select id="quality">
-          <option value="low">Эконом</option><option value="medium" selected>Баланс</option><option value="high">Максимум</option>
-        </select>
-      </label>
-      <label class="check"><input id="shadows" type="checkbox"> Динамические тени</label>
-      <label class="check"><input id="wind" type="checkbox" checked> Движение деревьев</label>
-      <div class="stats" id="stats">Подготовка…</div>
-      <p class="settings-note">Можно менять прямо во время игры. Если телефон нагревается, выбери «Эконом».</p>
-    </div>
-    <div id="joystick" class="joystick"><div id="stick"></div></div>
-    <div id="questPanel" class="quest-panel glass hidden">
-      <div class="quest-title">ЗАДАНИЯ ОСТРОВА</div>
-      <div id="questProgress" class="quest-progress">Лопата: найди · Доски: 0 · Камень: 0 · Железо: 0</div>
-      <div class="quest-line">1. Найди лопату — она подберётся автоматически.</div>
-      <div class="quest-line">2. Копай землю и собирай доски.</div>
-      <div class="quest-line">3. Построй лодку и плыви на восток.</div>
-      <div class="quest-line">4. На дальнем острове собери камень и железо.</div>
-      <button id="digButton" class="action-btn">Копать</button>
-      <button id="boatButton" class="action-btn">Построить лодку</button>
-      <button id="boardBoatButton" class="action-btn">Сесть в лодку</button>
-      <button id="collectRemoteButton" class="action-btn">Собрать ресурсы</button>
-      <div id="gameStatus" class="game-status">Исследуй остров. Подойди к лопате, чтобы подобрать её.</div>
-    </div>
-    <button id="jumpButton" class="jump-button">ПРЫЖОК</button>
-    <div class="look-hint">Левый круг — движение · камера следует за персонажем</div>
+<body class="editor-page">
+<header class="editor-top">
+  <div><div class="editor-logo">OSTROV</div><div class="editor-sub">КОНСТРУКТОР ОСТРОВА</div></div>
+  <div class="editor-actions">
+    <button id="undoBtn" class="top-btn" title="Отменить">↶</button>
+    <button id="clearBtn" class="top-btn" title="Очистить">Очистить</button>
+    <button id="saveBtn" class="top-btn save-btn">Сохранить</button>
   </div>
-  <script>
-    (function(){
-      const loading=document.getElementById("loading");
-      const caption=loading&&loading.querySelector(".loading-caption");
-      function report(message){
-        if(caption)caption.textContent="Не удалось запустить игру: "+String(message).slice(0,150);
-        if(loading)loading.classList.remove("done");
-      }
-      window.addEventListener("error",function(e){report(e.message||"ошибка JavaScript");});
-      window.addEventListener("unhandledrejection",function(e){report(e.reason&&e.reason.message||e.reason||"ошибка загрузки");});
-      function loadScript(url,onFail){
-        const script=document.createElement("script");
-        script.src=url;script.onload=function(){
-          const game=document.createElement("script");game.src="./src/main.js?v=hd-grass-joystick-20261225";
-          game.onerror=function(){report("не удалось загрузить src/main.js");};
-          document.body.appendChild(game);
-        };
-        script.onerror=onFail;document.body.appendChild(script);
-      }
-      loadScript("https://cdn.babylonjs.com/babylon.js",function(){
-        if(caption)caption.textContent="Пробуем резервный 3D-движок…";
-        loadScript("https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js",function(){
-          report("3D-движок недоступен. Проверь интернет и обнови страницу.");
-        });
-      });
-    })();
-  </script>
-</body>
-</html>
+</header>
+<main class="map-stage">
+  <div class="map-label">ТВОЙ ОСТРОВ · ВИД СВЕРХУ</div>
+  <canvas id="islandMap" width="1000" height="700" aria-label="Карта острова для рисования"></canvas>
+  <div class="map-tip" id="mapTip">Выбери объект внизу и нажимай на карту, чтобы размещать его</div>
+</main>
+<section class="builder">
+  <div class="builder-head"><div><b>Добавление объектов</b><small id="selectedName">Выбрано: Остров</small></div><div class="brush-control"><span>Размер</span><input id="brushSize" type="range" min="1" max="5" value="2"></div></div>
+  <div class="tool-strip" id="toolStrip">
+    <button class="tool active" data-tool="island"><span>🏝️</span><small>Остров</small></button>
+    <button class="tool" data-tool="mountain"><span>⛰️</span><small>Горы</small></button>
+    <button class="tool" data-tool="hill"><span>🌄</span><small>Холмы</small></button>
+    <button class="tool" data-tool="beach"><span>🏖️</span><small>Пляж</small></button>
+    <button class="tool" data-tool="river"><span>💧</span><small>Река</small></button>
+    <button class="tool" data-tool="grass"><span>🌱</span><small>Трава</small></button>
+    <button class="tool" data-tool="bush"><span>🌿</span><small>Кусты</small></button>
+    <button class="tool" data-tool="tree"><span>🌳</span><small>Деревья</small></button>
+    <button class="tool" data-tool="palm"><span>🌴</span><small>Пальмы</small></button>
+    <button class="tool" data-tool="rock"><span>🪨</span><small>Камни</small></button>
+    <button class="tool" data-tool="erase"><span>⌫</span><small>Ластик</small></button>
+  </div>
+  <div class="builder-foot"><span id="objectCount">Объектов: 0</span><span>Карта сохраняется на этом устройстве</span><button id="exportBtn">Скачать PNG</button></div>
+</section>
+<div class="toast" id="toast"></div>
+<script src="./src/editor.js?v=island-editor-01"></script>
+</body></html>
