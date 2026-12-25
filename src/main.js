@@ -93,6 +93,10 @@
     const riverCut=Math.max(0,1-riverDistance(x,z)/22)*3.2;
     return 2+edge*edge*30+hills*edge+mountain+north*edge-riverCut;
   }
+  function groundAt(x,z){
+    const mainGround=heightAt(x,z);if(mainGround>0)return mainGround;
+    const remoteRadius=Math.hypot((x-760)/92,z/70);return remoteRadius<.88?2.08:-8;
+  }
   const N=174,positions=[],indices=[],colors=[],uvs=[];
   for(let iz=0;iz<=N;iz++)for(let ix=0;ix<=N;ix++){
     const x=(ix/N-.5)*WORLD,z=(iz/N-.5)*WORLD,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
@@ -456,10 +460,8 @@
       boating=true;player.setEnabled(false);
       showStatus("Ты в лодке! Управляй джойстиком и плыви к дальнему острову.");
     }else{
-      const bx=activeBoat.position.x,bz=activeBoat.position.z,ground=heightAt(bx,bz);
-      const remoteRadius=Math.hypot((bx-760)/92,bz/70);
+      const bx=activeBoat.position.x,bz=activeBoat.position.z,ground=groundAt(bx,bz);
       if(ground>0)player.position.set(bx,ground,bz);
-      else if(remoteRadius<.86)player.position.set(bx,2.08,bz);
       else{showStatus("Чтобы выйти, подплыви к берегу или к дальнему острову.");return;}
       boating=false;player.setEnabled(true);
       showStatus("Ты вышел на берег.");
@@ -491,8 +493,8 @@
     const dt=Math.min(engine.getDeltaTime()/1000,.04),forward=input.y*-1+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=input.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
     let walking=false;
     if(boating&&activeBoat){if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();activeBoat.position.addInPlace(move.scale(24*dt));activeBoat.rotation.y=Math.atan2(move.x,move.z);}}
-    else if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(13*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);player.rotation.y=Math.atan2(move.x,move.z);walking=true;}
-    const groundY=heightAt(player.position.x,player.position.z);
+    else if(Math.abs(forward)+Math.abs(side)>.02){const oldX=player.position.x,oldZ=player.position.z;const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(13*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);if(groundAt(player.position.x,player.position.z)<0){player.position.x=oldX;player.position.z=oldZ;}player.rotation.y=Math.atan2(move.x,move.z);walking=true;}
+    const groundY=groundAt(player.position.x,player.position.z);
     if(jumpHeight>0||jumpVelocity>0){jumpHeight+=jumpVelocity*dt;jumpVelocity-=18*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;}}
     player.position.y=groundY+jumpHeight;
     const nearShovel=nearestShovel();if(!hasShovel&&nearShovel&&Math.hypot(nearShovel.x-player.position.x,nearShovel.z-player.position.z)<5){nearShovel.taken=true;nearShovel.root.setEnabled(false);hasShovel=true;showStatus("Лопата найдена автоматически! Теперь открой задания и копай.");}
