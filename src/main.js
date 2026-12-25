@@ -2,7 +2,7 @@
   "use strict";
   const canvas=document.getElementById("game");
   const engine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:false,powerPreference:"high-performance",adaptToDeviceRatio:true});
-  engine.setHardwareScalingLevel(Math.max(1,window.devicePixelRatio>1.5?1.35:1));
+  engine.setHardwareScalingLevel(Math.max(1,window.devicePixelRatio>1.5?1.15:1));
   const scene=new BABYLON.Scene(engine);
   scene.clearColor=new BABYLON.Color4(.48,.75,.88,1);
   scene.skipPointerMovePicking=true;
@@ -103,14 +103,14 @@
     const x=(ix/N-.5)*WORLD,z=(iz/N-.5)*WORLD,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
     const y=heightAt(x,z);positions.push(x,y,z);uvs.push(ix/N*16,iz/N*16);
     let c;
-    if(r>.93)c=[.70,.66,.47,1];else if(y>48)c=[.40,.42,.39,1];else if(y>28)c=[.29,.43,.27,1];else if(y>10)c=[.27,.47,.23,1];else c=[.25,.45,.21,1];
+    if(r>.93)c=[.82,.76,.57,1];else if(y>48)c=[.58,.61,.56,1];else if(y>28)c=[.63,.69,.53,1];else if(y>10)c=[.59,.70,.45,1];else c=[.55,.66,.41,1];
     colors.push(...c);
   }
   for(let z=0;z<N;z++)for(let x=0;x<N;x++){const a=z*(N+1)+x,b=a+1,c=a+N+1,d=c+1;indices.push(a,c,b,b,c,d);}
   const terrain=new BABYLON.Mesh("OSTROV island terrain",scene),vd=new BABYLON.VertexData();
   vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.uvs=uvs;vd.normals=[];vd.applyToMesh(terrain,true);
   BABYLON.VertexData.ComputeNormals(positions,indices,vd.normals);terrain.updateVerticesData(BABYLON.VertexBuffer.NormalKind,vd.normals);
-  const terrainMat=new BABYLON.PBRMaterial("island terrain material",scene);terrainMat.albedoColor=new BABYLON.Color3(1,1,1);terrainMat.roughness=1;terrainMat.vertexColor=true;terrain.material=terrainMat;terrain.isPickable=false;
+  const terrainMat=new BABYLON.PBRMaterial("island terrain material",scene);terrainMat.albedoColor=new BABYLON.Color3(1,1,1);terrainMat.roughness=.96;terrainMat.vertexColor=true;const groundTexture=surfaceMap("HD island grass soil","#a3b77a","plaster");const groundCtx=groundTexture.getContext();for(let i=0;i<2600;i++){const x=Math.random()*512,y=Math.random()*512,len=2+Math.random()*8;groundCtx.strokeStyle=i%3===0?"rgba(35,75,28,.24)":"rgba(225,235,175,.22)";groundCtx.lineWidth=.6+Math.random()*.8;groundCtx.beginPath();groundCtx.moveTo(x,y);groundCtx.lineTo(x+(Math.random()-.5)*2,y-len);groundCtx.stroke();}groundTexture.update(false);groundTexture.uScale=groundTexture.vScale=2.4;terrainMat.albedoTexture=groundTexture;terrainMat.bumpTexture=groundTexture;terrainMat.bumpTexture.level=.07;terrain.material=terrainMat;terrain.isPickable=false;
   const sea=BABYLON.MeshBuilder.CreateGround("ocean",{width:2400,height:2400,subdivisions:1},scene);sea.position.y=1.55;sea.material=water;sea.isPickable=false;
   // Sandy shoreline belt, kept as a simple low-cost ring.
   const beach=BABYLON.MeshBuilder.CreateDisc("coastal sand",{radius:1,tessellation:180},scene);beach.rotation.x=Math.PI/2;beach.scaling.set(442,360,1);beach.position.y=2.2;beach.material=sand;beach.isPickable=false;
@@ -359,7 +359,7 @@
   // Only nearby cells are generated and kept in GPU thin-instance batches.
   const grassBladeMat=mat("sunlit tropical grass","#789653",.96),grassBladeMat2=mat("deep tropical grass","#4f713d",.98);
   function makeBlade(name,material){
-    const mesh=new BABYLON.Mesh(name,scene),p=[-.095,0,0,.095,0,0,-.045,.58,0,.045,.58,0,0,.92,.025],ix=[0,2,1,1,2,3,2,4,3];
+    const mesh=new BABYLON.Mesh(name,scene),p=[-.12,0,0,.12,0,0,-.055,.72,0,.055,.72,0,0,1.12,.035],ix=[0,2,1,1,2,3,2,4,3];
     const vd=new BABYLON.VertexData();vd.positions=p;vd.indices=ix;vd.normals=[];BABYLON.VertexData.ComputeNormals(p,ix,vd.normals);vd.applyToMesh(mesh,true);
     mesh.material=material;mesh.isVisible=false;mesh.isPickable=false;return mesh;
   }
@@ -370,7 +370,7 @@
   let grassVisibilityTimer=0,grassLoadedBlades=0,grassStreamingBusy=false;
   function grassPointValid(x,z){
     const r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
-    if(r>.90||r<.34||riverDistance(x,z)<13)return false;
+    if(r>.90||riverDistance(x,z)<13)return false;
     const y=heightAt(x,z);if(y<1||y>55)return false;
     if(Math.abs(z-285)<16&&x>0&&x<230)return false;
     return true;
@@ -558,15 +558,15 @@
   });
 
   // Touch controls.
-  const joystick=document.getElementById("joystick"),stick=document.getElementById("stick"),input={x:0,y:0};let joyPointer=null;
-  function joyMove(e){e.preventDefault();e.stopPropagation();const r=joystick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,max=34,len=Math.hypot(dx,dy)||1;if(len>max){dx=dx/len*max;dy=dy/len*max;}stick.style.transform="translate("+dx+"px,"+dy+"px)";input.x=dx/max;input.y=dy/max;}
+  const joystick=document.getElementById("joystick"),stick=document.getElementById("stick"),input={x:0,y:0,targetX:0,targetY:0};let joyPointer=null;
+  function joyMove(e){e.preventDefault();e.stopPropagation();const r=joystick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,max=34,len=Math.hypot(dx,dy)||1;if(len>max){dx=dx/len*max;dy=dy/len*max;}stick.style.transform="translate("+dx+"px,"+dy+"px)";input.targetX=dx/max;input.targetY=dy/max;}
   joystick.addEventListener("pointerdown",e=>{joyPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);joyMove(e);});
   joystick.addEventListener("pointermove",e=>{if(e.pointerId===joyPointer)joyMove(e);});
-  const joyEnd=e=>{if(e.pointerId===joyPointer){joyPointer=null;input.x=0;input.y=0;stick.style.transform="";}};
+  const joyEnd=e=>{if(e.pointerId===joyPointer){joyPointer=null;input.targetX=0;input.targetY=0;stick.style.transform="";}};
   joystick.addEventListener("pointerup",joyEnd);joystick.addEventListener("pointercancel",joyEnd);
   const keys={};window.addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
   scene.onBeforeRenderObservable.add(()=>{
-    const dt=Math.min(engine.getDeltaTime()/1000,.04),forward=input.y*-1+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=input.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+    const dt=Math.min(engine.getDeltaTime()/1000,.04);const joyBlend=1-Math.exp(-8.5*dt);input.x+=(input.targetX*.70-input.x)*joyBlend;input.y+=(input.targetY*.70-input.y)*joyBlend;const forward=input.y*-1+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=input.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
     let walking=false;
     if(boating&&activeBoat){if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(-Math.cos(camera.alpha),0,-Math.sin(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();activeBoat.position.addInPlace(move.scale(24*dt));activeBoat.rotation.y=Math.atan2(move.x,move.z);}}
     else if(Math.abs(forward)+Math.abs(side)>.02){const oldX=player.position.x,oldZ=player.position.z;const f=new BABYLON.Vector3(-Math.cos(camera.alpha),0,-Math.sin(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(13*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);if(groundAt(player.position.x,player.position.z)<0){player.position.x=oldX;player.position.z=oldZ;}player.rotation.y=Math.atan2(move.x,move.z);walking=true;}
@@ -620,7 +620,7 @@
   const quality=document.getElementById("quality"),shadowToggle=document.getElementById("shadows"),stats=document.getElementById("stats");
   let shadowGenerator=null;
   function applyQuality(level){
-    const s={low:{scale:1.7,hemi:.9,sun:.95},medium:{scale:1.35,hemi:.82,sun:1.2},high:{scale:1.05,hemi:.78,sun:1.35}}[level];
+    const s={low:{scale:1.55,hemi:.9,sun:1.0},medium:{scale:1.15,hemi:.86,sun:1.22},high:{scale:1.0,hemi:.8,sun:1.38}}[level];
     engine.setHardwareScalingLevel(s.scale);hemi.intensity=s.hemi;sun.intensity=s.sun;scene.fogDensity=level==="low"?.0011:level==="high"?.00058:.00072;cinematicPipeline.bloomEnabled=level!=="low";cinematicPipeline.bloomWeight=level==="high"?.15:.09;
     if(shadowGenerator){shadowGenerator.dispose();shadowGenerator=null;}
     if(shadowToggle.checked&&level!=="low"){shadowGenerator=new BABYLON.ShadowGenerator(level==="high"?1024:512,sun);shadowGenerator.useBlurExponentialShadowMap=true;shadowGenerator.blurKernel=level==="high"?12:6;[torso,pelvis,head,neck,armL,armR,legL,legR,bootL,bootR].forEach(part=>shadowGenerator.addShadowCaster(part));
