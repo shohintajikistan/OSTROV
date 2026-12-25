@@ -149,10 +149,9 @@
   function treeSite(){
     for(let attempt=0;attempt<40;attempt++){
       const x=(rand()-.5)*820,z=(rand()-.5)*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
-      if(r<.48||r>.88||(x>38&&x<245&&z>-150&&z<35)||(x<-300&&z<-165)||riverDistance(x,z)<16)continue;
+      if(r<.48||r>.88||riverDistance(x,z)<16)continue;
       const y=heightAt(x,z);if(y<3||y>55)continue;
-      let roadNear=false;for(let q=0;q<mainRoad.length-1;q++)if(segmentDistance(x,z,mainRoad[q],mainRoad[q+1])<14){roadNear=true;break;}
-      if(!roadNear)return [x,z,y];
+      return [x,z,y];
     }return null;
   }
   for(let i=0;i<520;i++){
@@ -171,105 +170,6 @@
   matrices(pineTrunk,pineTrunks);matrices(pineCrown,pineCrowns);matrices(broadTrunk,broadTrunks);matrices(broadCrown,broadCrowns);matrices(autumnTrunk,autumnTrunks);matrices(autumnCrown,autumnCrowns);
   [pineTrunk,pineCrown,broadTrunk,broadCrown,autumnTrunk,autumnCrown].forEach(mesh=>mesh.isVisible=true);
 
-  // EXTRA WORLD DETAIL PASS: street furniture, parked vehicles, gardens, fences and natural rock formations.
-  // Repeated props use thin instances so the richer scene stays practical on Android.
-  const detailWood=mat("weathered timber details","#76563b"), fencePaint=mat("fence sun-faded paint","#b9ad91");
-  const signBlue=mat("road sign blue","#315d70"), signWhite=mat("road sign lettering","#e5e4d8");
-  const carPaintA=mat("parked car deep blue","#304c5d",.38), carPaintB=mat("parked car ivory","#c7c2b2",.42);
-  const carGlass=mat("vehicle glass","#243941",.2), rubber=mat("vehicle rubber","#202426",.95);
-  const stoneA=mat("natural boulder granite","#777b75"), stoneB=mat("natural boulder warm stone","#968d79");
-  const binMat=mat("street litter bins","#4d6259"), benchMat=mat("park benches","#806548");
-  const fencePost=sharedBox("fence post source",1,1,1,detailWood);
-  const fenceRail=sharedBox("fence rail source",1,1,1,fencePaint);
-  const fencePosts=[],fenceRails=[];
-  // Small fenced yards around selected homes, with gate openings facing the street.
-  for(let i=0;i<Math.min(34,bodySource.thinInstanceCount||34);i++){
-    const x=42+(i%7)*23+(i%3)*2,z=-92+Math.floor(i/7)*25;
-    if(Math.hypot(x/430,z/350)>.84)continue;
-    const y=heightAt(x,z)+.75,halfW=6.2,halfD=5.4;
-    for(const side of [-1,1]){
-      for(let k=0;k<5;k++){
-        const px=x+side*halfW,pz=z-halfD+k*(halfD*2/4);
-        fencePosts.push(compose(px,y+.7,pz,.22,1.4,.22,0));
-      }
-      fenceRails.push(compose(x+side*halfW,y+.42,z, .18,.16,halfD*2,0));
-      fenceRails.push(compose(x+side*halfW,y+1.0,z, .18,.16,halfD*2,0));
-    }
-    // Back fence and short front sections leave a visible gate.
-    for(const k of [-1,1]){
-      fencePosts.push(compose(x+k*halfW,y+.7,z+halfD,.22,1.4,.22,0));
-      fencePosts.push(compose(x+k*halfW*.58,y+.7,z-halfD,.22,1.4,.22,0));
-      fenceRails.push(compose(x+k*halfW*.79,y+.42,z-halfD,halfW*.42,.16,.18,0));
-      fenceRails.push(compose(x+k*halfW*.79,y+1.0,z-halfD,halfW*.42,.16,.18,0));
-    }
-    fenceRails.push(compose(x,y+.42,z+halfD,halfW*2,.16,.18,0));
-    fenceRails.push(compose(x,y+1.0,z+halfD,halfW*2,.16,.18,0));
-  }
-  matrices(fencePost,fencePosts);matrices(fenceRail,fenceRails);fencePost.isVisible=true;fenceRail.isVisible=true;
-
-  // Low-detail but recognizable parked cars: body, cabin, glass and four rubber wheels.
-  const carBody=sharedBox("parked car body source",1,1,1,carPaintA);
-  const carCabin=sharedBox("parked car cabin source",1,1,1,carGlass);
-  const carWheel=sharedBox("parked car wheel source",1,1,1,rubber);
-  const carBodies=[],carCabins=[],carWheels=[];
-  const parkingSpots=[[-18,-83,0],[18,-83,0],[82,-128,Math.PI/2],[112,-128,Math.PI/2],
-    [172,-65,Math.PI/2],[202,-65,Math.PI/2],[-188,-92,Math.PI/2],[-218,-92,Math.PI/2],
-    [130,214,0],[164,214,0],[-65,-18,Math.PI/2],[-95,-18,Math.PI/2]];
-  parkingSpots.forEach(([x,z,rot],i)=>{
-    const y=heightAt(x,z)+1.05,paint=i%2?carPaintB:carPaintA;
-    carBodies.push(compose(x,y,z,2.15,1.0,4.15,rot));
-    carCabins.push(compose(x,y+.78,z-.12,1.78,.82,2.15,rot));
-    for(const sx of [-1,1])for(const sz of [-1,1]){
-      const px=x+Math.cos(rot)*sx*1.12+Math.sin(rot)*sz*1.38;
-      const pz=z-Math.sin(rot)*sx*1.12+Math.cos(rot)*sz*1.38;
-      carWheels.push(compose(px,y-.42,pz,.38,.82,.82,rot));
-    }
-  });
-  matrices(carBody,carBodies);matrices(carCabin,carCabins);matrices(carWheel,carWheels);
-  carBody.isVisible=true;carCabin.isVisible=true;carWheel.isVisible=true;
-
-  // Roadside signs, village direction boards and bus-stop shelters.
-  const signPole=sharedBox("road sign pole source",1,1,1,metal);
-  const signBoard=sharedBox("road sign board source",1,1,1,signBlue);
-  const signFace=sharedBox("road sign face source",1,1,1,signWhite);
-  const signPoles=[],signBoards=[],signFaces=[];
-  const signLocations=[[-170,-178,0],[0,-245,0],[210,-230,.2],[350,-150,.4],[-230,250,-.3],[210,285,.2],[-360,190,-.2],[0,310,0]];
-  signLocations.forEach(([x,z,a])=>{
-    const y=heightAt(x,z);
-    signPoles.push(compose(x,y+2.1,z,.16,4.2,.16,a));
-    signBoards.push(compose(x,y+3.45,z,2.7,1.05,.2,a));
-    signFaces.push(compose(x,y+3.45,z+.12,2.35,.72,.05,a));
-  });
-  matrices(signPole,signPoles);matrices(signBoard,signBoards);matrices(signFace,signFaces);
-  signPole.isVisible=true;signBoard.isVisible=true;signFace.isVisible=true;
-
-  const shelterRoof=sharedBox("bus shelter roof source",1,1,1,metal);
-  const shelterPost=sharedBox("bus shelter support source",1,1,1,metal);
-  const shelterBench=sharedBox("bus shelter bench source",1,1,1,benchMat);
-  const shelterRoofs=[],shelterPosts=[],shelterBenches=[];
-  [[-170,-178],[0,-245],[210,-230],[350,-150]].forEach(([x,z])=>{
-    const y=heightAt(x,z);
-    shelterRoofs.push(compose(x,y+3.2,z,5.8,.25,2.4,0));
-    for(const sx of [-2.5,2.5])shelterPosts.push(compose(x+sx,y+1.5,z, .16,3,.16,0));
-    shelterBenches.push(compose(x,y+0.85,z+.65,3.2,.35,.75,0));
-  });
-  matrices(shelterRoof,shelterRoofs);matrices(shelterPost,shelterPosts);matrices(shelterBench,shelterBenches);
-  shelterRoof.isVisible=true;shelterPost.isVisible=true;shelterBench.isVisible=true;
-
-  // Park benches and public bins in the central square and near the school.
-  const benchSeat=sharedBox("park bench seat source",1,1,1,benchMat);
-  const benchLeg=sharedBox("park bench leg source",1,1,1,detailWood);
-  const binSource=sharedBox("street bin source",1,1,1,binMat);
-  const benchSeats=[],benchLegs=[],bins=[];
-  [[42,-40],[42,-12],[22,-12],[22,-40],[-40,-75],[-28,-75],[-54,-34]].forEach(([x,z])=>{
-    const y=heightAt(x,z);
-    benchSeats.push(compose(x,y+.8,z,3.2,.28,.85,0));
-    for(const sx of [-1,1])benchLegs.push(compose(x+sx*1.15,y+.4,z,.18,.8,.65,0));
-  });
-  [[28,-28],[56,-28],[8,-68],[-76,-28],[90,-80]].forEach(([x,z])=>bins.push(compose(x,heightAt(x,z)+.65,z,.75,1.3,.75,0)));
-  matrices(benchSeat,benchSeats);matrices(benchLeg,benchLegs);matrices(binSource,bins);
-  benchSeat.isVisible=true;benchLeg.isVisible=true;binSource.isVisible=true;
-
   // Rocky outcrops, shoreline stones and scattered cliff debris add scale to the landscape.
   const boulderSource=BABYLON.MeshBuilder.CreateIcoSphere("boulder source",{radius:1,subdivisions:1},scene);
   boulderSource.material=stoneA;boulderSource.isVisible=false;boulderSource.isPickable=false;
@@ -286,19 +186,6 @@
   matrices(boulderSource,boulders);matrices(boulderWarmSource,boulderWarm);
   boulderSource.isVisible=true;boulderWarmSource.isVisible=true;
 
-  // Garden rows and fruit trees make village plots feel inhabited.
-  const cropMat=mat("garden crop green","#52733e"),cropSource=sharedBox("garden crop row source",1,1,1,cropMat);
-  const cropRows=[],fruitTrunk=sharedBox("fruit tree trunk source",1,1,1,trunkMat),fruitCanopy=BABYLON.MeshBuilder.CreateSphere("fruit tree canopy source",{diameter:3.4,segments:5},scene);
-  fruitCanopy.material=grass;fruitCanopy.isVisible=false;
-  const fruitTrunks=[],fruitCrowns=[];
-  for(let i=0;i<20;i++){
-    const x=-255+(i%5)*12,z=-120+Math.floor(i/5)*13,y=heightAt(x,z);
-    for(let row=0;row<3;row++)cropRows.push(compose(x+row*1.2,y+.25,z, .22,.5,8,0));
-    if(i%2===0){fruitTrunks.push(compose(x+4,y+1.5,z+4,.45,3,.45,0));fruitCrowns.push(compose(x+4,y+3.5,z+4,1.3,1.3,1.3,0));}
-  }
-  matrices(cropSource,cropRows);matrices(fruitTrunk,fruitTrunks);matrices(fruitCanopy,fruitCrowns);
-  cropSource.isVisible=true;fruitTrunk.isVisible=true;fruitCanopy.isVisible=true;
-
   // ISLAND MEADOW: 300,000 individual grass blades, split into local chunks.
   // Only nearby chunks render, keeping the mobile GPU workload controlled.
   const grassBladeMat=mat("sunlit meadow grass","#789653",.96),grassBladeMat2=mat("deep grass blades","#4f713d",.98);
@@ -313,11 +200,9 @@
   while(grassPlaced<GRASS_TOTAL&&grassAttempts<GRASS_TOTAL*8){
     grassAttempts++;
     const x=-410+rand()*820,z=-340+rand()*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
-    if(r>.90||r<.34||(x>38&&x<245&&z>-150&&z<35)||(x<-300&&z<-165)||riverDistance(x,z)<13)continue;
+    if(r>.90||r<.34||riverDistance(x,z)<13)continue;
     const y=heightAt(x,z);if(y<1||y>55)continue;
     if(Math.abs(z-285)<16&&x>0&&x<230)continue;
-    let nearRoad=false;for(let q=0;q<mainRoad.length-1;q++)if(segmentDistance(x,z,mainRoad[q],mainRoad[q+1])<10){nearRoad=true;break;}
-    if(nearRoad)continue;
     const col=Math.min(GRASS_COLS-1,Math.floor((x+410)/82)),row=Math.min(GRASS_ROWS-1,Math.floor((z+340)/85));
     const bucket=grassChunks[row*GRASS_COLS+col],scale=.55+rand()*.9,yaw=rand()*Math.PI*2;
     for(let blade=0;blade<3;blade++){
