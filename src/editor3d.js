@@ -4,7 +4,7 @@ if(!window.BABYLON){document.getElementById("load3dError").hidden=false;return;}
 const B=window.BABYLON,engine=new B.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true,antialias:true});
 const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.025,.09,.14,1);
 const camera=new B.ArcRotateCamera("orbit", -Math.PI/2,1.08,31,B.Vector3.Zero(),scene);
-camera.attachControl(canvas,true);camera.lowerRadiusLimit=12;camera.upperRadiusLimit=62;camera.wheelPrecision=45;camera.panningSensibility=75;camera.inertia=.82;
+camera.attachControl(canvas,true);camera.radius=76;camera.lowerRadiusLimit=24;camera.upperRadiusLimit=110;camera.wheelPrecision=45;camera.panningSensibility=75;camera.inertia=.82;
 const hemi=new B.HemisphericLight("sky",new B.Vector3(0,1,0),scene);hemi.intensity=.88;
 const sun=new B.DirectionalLight("sun",new B.Vector3(-.6,-1,.4),scene);sun.position=new B.Vector3(18,30,-15);sun.intensity=1.05;
 const mat=(name,color,rough=.9)=>{let m=new B.StandardMaterial(name,scene);m.diffuseColor=B.Color3.FromHexString(color);m.specularColor=new B.Color3(.08,.08,.08);m.roughness=rough;return m;};
@@ -14,10 +14,10 @@ const N=112,R=44,positions=[],indices=[],colors=[],uv=[];
 function edge(a){return 1+.075*Math.sin(a*3+0.7)+.045*Math.sin(a*7-1.2)+.025*Math.cos(a*11);}
 function heightAt(r,a){let ridge=Math.max(0,1-r);let n=Math.sin(a*5+1.4)*.23+Math.cos(a*9)*.12+Math.sin(r*24+a*3)*.045;return .12+Math.pow(ridge,1.55)*1.15+n*Math.pow(ridge,1.2);}
 for(let j=0;j<=N;j++){let r=j/N;for(let i=0;i<=N;i++){let a=i/N*Math.PI*2,rr=R*r*edge(a),x=Math.cos(a)*rr,z=Math.sin(a)*rr,y=heightAt(r,a);positions.push(x,y,z);uv.push(i/N,j/N);let c=r>.91?new B.Color3(.78,.68,.47):r>.82?new B.Color3(.73,.68,.42):new B.Color3(.29,.49,.23);let variation=(Math.sin(x*1.7+z*.8)+Math.cos(z*1.4-x*.6))*.025;c.r+=variation;c.g+=variation;c.b+=variation;colors.push(c.r,c.g,c.b,1);}}
-for(let j=0;j<N;j++)for(let i=0;i<N;i++){let a=j*(N+1)+i,b=a+N+1;indices.push(a,b,a+1,b,b+1,a+1);}
+for(let j=0;j<N;j++)for(let i=0;i<N;i++){let a=j*(N+1)+i,b=a+N+1;indices.push(a,a+1,b,b,a+1,b+1);}
 let vd=new B.VertexData();vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.uvs=uv;let land=new B.Mesh("island terrain",scene);vd.applyToMesh(land,true);let lm=new B.StandardMaterial("terrain material",scene);lm.diffuseColor=new B.Color3(1,1,1);lm.specularColor=new B.Color3(.04,.04,.04);lm.useVertexColors=true;land.material=lm;land.isPickable=true;
-const coast=B.MeshBuilder.CreateTorus("coast foam",{diameter:55,thickness:.12,tessellation:160},scene);coast.scaling.z=.78;coast.position.y=-.12;coast.material=mat("foam","#e5eee0",.35);
-const reef=B.MeshBuilder.CreateTorus("reef shelf",{diameter:59,thickness:1.8,tessellation:160},scene);reef.scaling.z=.8;reef.position.y=-.48;reef.material=mat("reef","#2a8b88",.4);
+const coast=B.MeshBuilder.CreateTorus("coast foam",{diameter:88,thickness:.12,tessellation:160},scene);coast.scaling.z=.78;coast.position.y=-.12;coast.material=mat("foam","#e5eee0",.35);
+const reef=B.MeshBuilder.CreateTorus("reef shelf",{diameter:94,thickness:1.8,tessellation:160},scene);reef.scaling.z=.8;reef.position.y=-.48;reef.material=mat("reef","#2a8b88",.4);
 const marks=[];let selected="mountain",brush=2,undo=[];
 const old=localStorage.getItem("ostrov_island_map_v1");if(old){try{let d=JSON.parse(old);if(Array.isArray(d.marks))marks.push(...d.marks);}catch(e){}}
 function groundY(x,z){let r=Math.min(.999,Math.hypot(x,z)/R),a=Math.atan2(z,x);return heightAt(r,a)+.08;}
@@ -44,7 +44,7 @@ document.getElementById("undoBtn").onclick=()=>{if(undo.length){marks.splice(0,m
 document.getElementById("clearBtn").onclick=()=>{if(confirm("Очистить все добавленные объекты?")){undo.push(marks.map(m=>({...m})));marks.length=0;redraw();}};
 document.getElementById("saveBtn").onclick=save;
 document.getElementById("exportBtn").onclick=()=>{let a=document.createElement("a");a.download="OSTROV-3D-map.png";a.href=engine.getRenderingCanvas().toDataURL("image/png");a.click();};
-document.getElementById("topViewBtn").onclick=()=>{camera.alpha=-Math.PI/2;camera.beta=.12;camera.radius=43;};
+document.getElementById("topViewBtn").onclick=()=>{camera.alpha=-Math.PI/2;camera.beta=.12;camera.radius=80;};
 document.getElementById("orbitBtn").onclick=()=>{camera.alpha+=Math.PI/2;camera.beta=1.08;};
 redraw();engine.runRenderLoop(()=>scene.render());window.addEventListener("resize",()=>engine.resize());
 })();
