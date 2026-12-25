@@ -27,3 +27,7 @@
 .camera-tools button{border:1px solid #ffffff40;background:#092b3bdc;color:#e9fbf5;border-radius:9px;padding:7px 9px;font-size:10px}
 #load3dError{position:absolute;z-index:4;left:10%;right:10%;top:45%;padding:14px;border-radius:12px;background:#6a2929;color:#fff;text-align:center;font-size:12px}
 @media(max-height:650px){.stage-3d{inset:60px 0 174px}.builder{padding-top:7px}.tool{height:54px}.builder-head{margin-bottom:5px}}
+
+/* Entry point to the mobile 3D asset studio */
+.studio-open-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid #5bd4ae;background:#125e53;color:#f0fff9;border-radius:10px;padding:9px 10px;font:700 10px system-ui;white-space:nowrap}
+@media(max-width:420px){.editor-actions{gap:4px}.top-btn{padding:8px 8px;font-size:10px}.studio-open-btn{padding:8px 8px;font-size:9px}}
