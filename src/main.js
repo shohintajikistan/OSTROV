@@ -103,130 +103,11 @@
   const compose=(x,y,z,sx,sy,sz,rot=0)=>BABYLON.Matrix.Compose(new BABYLON.Vector3(sx,sy,sz),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,y,z));
   const composeTilt=(x,y,z,sx,sy,sz,yaw,pitch)=>BABYLON.Matrix.Compose(new BABYLON.Vector3(sx,sy,sz),BABYLON.Quaternion.RotationYawPitchRoll(yaw,pitch,0),new BABYLON.Vector3(x,y,z));
   function sharedBox(name,w,h,d,material){const m=BABYLON.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.material=material;m.position.y=-1000;m.isVisible=false;m.isPickable=false;return m;}
-  // Roads: main loop and district links, each road segment is a thin instance.
-  const roadSource=sharedBox("road segment source",1,.18,1,roadMat),roadItems=[];
-  function road(x1,z1,x2,z2,width=12){
-    const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),angle=Math.atan2(dx,dz),mx=(x1+x2)/2,mz=(z1+z2)/2;
-    roadItems.push(compose(mx,heightAt(mx,mz)+.35,mz,width,.18,len,angle));
-  }
-  const mainRoad=[[-360,-30],[-260,-80],[-140,-95],[0,-80],[130,-110],[265,-70],[350,5],[280,120],[145,175],[0,195],[-150,155],[-280,90],[-360,-30]];
-  for(let i=0;i<mainRoad.length-1;i++)road(...mainRoad[i],...mainRoad[i+1],15);
-  const links=[[[-180,-40],[-170,-180]],[[0,-80],[0,-250]],[[130,-110],[210,-230]],[[265,-70],[350,-150]],[[-150,155],[-230,250]],[[145,175],[210,285]],[[-280,90],[-360,190]],[[0,195],[0,310]]];
-  for(const path of links)road(...path[0],...path[1],10);
-  matrices(roadSource,roadItems);roadSource.isVisible=true;
-
-  // Detailed residential districts: varied plaster houses, pitched roofs, windows, doors and porches.
-  const bodySource=sharedBox("building body source",1,1,1,houseA),body2=sharedBox("building body cream source",1,1,1,houseB),body3=sharedBox("building body blue source",1,1,1,houseC);
-  const roofSource=sharedBox("flat roof source",1,.32,1,roof),roofDark=sharedBox("flat roof dark source",1,.32,1,roof2);
-  const windowSource=sharedBox("window glass source",1,1,1,mat("window glass","#263b43",.25));
-  const doorSource=sharedBox("wooden door source",1,1,1,mat("door wood","#65432e"));
-  const trimSource=sharedBox("window trim source",1,1,1,mat("window frames","#e4d8bd"));
-  const porchSource=sharedBox("porch awning source",1,1,1,mat("porch awning","#777b70"));
-  const chimneySource=sharedBox("chimney source",1,1,1,mat("chimney brick","#875b4c"));
-  const pitchedRoofA=sharedBox("pitched roof left source",1,1,1,roof),pitchedRoofB=sharedBox("pitched roof right source",1,1,1,roof2);
-  const bodies=[[],[],[]],roofs=[[],[]],windows=[],doors=[],trims=[],porches=[],chimneys=[],slopesA=[],slopesB=[],cornerPosts=[],steps=[],gutters=[],roofDetails=[];
+  // Survival world: no settlements, roads, airport, military base or port.
+  // The island is wilderness. Keep deterministic placement for forests and resources.
   let seed=49217;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-  function addHouse(x,z,scale=1,style=0,rot=0,kind=0){
-    const y=heightAt(x,z),w=(8+rand()*5)*scale,d=(8+rand()*5)*scale,h=(5+rand()*4)*scale;
-    bodies[style].push(compose(x,y+h/2,z,w,h,d,rot));
-    const pitched=kind!==1;
-    if(pitched){
-      slopesA.push(composeTilt(x,y+h+.34*scale,z-d*.19,w*1.12,.34*scale,d*.62,rot,-.55));
-      slopesB.push(composeTilt(x,y+h+.34*scale,z+d*.19,w*1.12,.34*scale,d*.62,rot,.55));
-    }else roofs[style===2?1:0].push(compose(x,y+h+.18*scale,z,w*1.08,.32*scale,d*1.08,rot));
-    // Front facade: paired dark windows, pale surrounds and a timber entrance.
-    for(const wx of [-w*.25,w*.25]){
-      const p=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(wx,y+h*.62,z+d*.505),BABYLON.Matrix.Compose(new BABYLON.Vector3(1,1,1),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,0,z)));
-      windows.push(compose(p.x,p.y,p.z,.95*scale,1.15*scale,.16*scale,rot));
-      trims.push(compose(p.x,p.y,p.z+.035,.1*scale,1.38*scale,.22*scale,rot));
-      trims.push(compose(p.x,p.y+ .64*scale,p.z+.035,1.12*scale,.1*scale,.22*scale,rot));
-    }
-    const dp=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(0,y+.95*scale,z+d*.52),BABYLON.Matrix.Compose(new BABYLON.Vector3(1,1,1),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,0,z)));
-    doors.push(compose(dp.x,dp.y,dp.z,.85*scale,1.9*scale,.18*scale,rot));
-    porches.push(compose(x,y+.18*scale,z+d*.66,2.5*scale,.22*scale,1.8*scale,rot));
-    // Architectural finishing: corner pilasters, entrance steps, rain gutter and roof ridge.
-    for(const cx of [-1,1]){
-      const wx=x+Math.cos(rot)*cx*w*.49+Math.sin(rot)*d*.51;
-      const wz=z-Math.sin(rot)*cx*w*.49+Math.cos(rot)*d*.51;
-      cornerPosts.push(compose(wx,y+h*.5,wz,.22*scale,h*1.02,.24*scale,rot));
-    }
-    steps.push(compose(x,y+.16*scale,z+d*.73,1.8*scale,.28*scale,.75*scale,rot));
-    gutters.push(compose(x,y+h+.08*scale,z+d*.51,w*1.08,.16*scale,.2*scale,rot));
-    if(pitched)roofDetails.push(compose(x,y+h+.72*scale,z, w*1.12,.16*scale,.2*scale,rot));
 
-    if(rand()>.42)chimneys.push(compose(x+w*.28,y+h+.9*scale,z-d*.22,.8*scale,2*scale,.8*scale,rot));
-  }
-  // Dense town: tighter plots and a mix of one- and two-storey buildings.
-  for(let gx=0;gx<9;gx++)for(let gz=0;gz<8;gz++){
-    const x=58+gx*17+(gz%2)*3,z=-62+gz*17;
-    if(Math.hypot(x/430,z/350)<.85)addHouse(x,z,.88+rand()*.32,Math.floor(rand()*3),rand()*Math.PI,rand()>.78?1:0);
-  }
-  // Named-feeling outskirts: farm villages, coastal settlement and hillside homes.
-  const villages=[[-245,-110,7],[-250,170,8],[250,220,7],[330,-155,6],[-30,290,6],[-335,10,5]];
-  for(const [cx,cz,count] of villages)for(let i=0;i<count;i++){
-    const a=rand()*Math.PI*2,r=10+rand()*31,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;
-    if(Math.hypot(x/430,z/350)<.88)addHouse(x,z,.9+rand()*.5,Math.floor(rand()*3),rand()*Math.PI,rand()>.25?0:1);
-  }
-  matrices(bodySource,bodies[0]);matrices(body2,bodies[1]);matrices(body3,bodies[2]);matrices(roofSource,roofs[0]);matrices(roofDark,roofs[1]);
-  matrices(windowSource,windows);matrices(doorSource,doors);matrices(trimSource,trims);matrices(porchSource,porches);matrices(chimneySource,chimneys);matrices(pitchedRoofA,slopesA);matrices(pitchedRoofB,slopesB);
-  const cornerSource=sharedBox("architectural corner trim source",1,1,1,trimSource.material);
-  const stepSource=sharedBox("entrance step source",1,1,1,concrete);
-  const gutterSource=sharedBox("rain gutter source",1,1,1,metal);
-  const ridgeSource=sharedBox("roof ridge cap source",1,1,1,roof2);
-  matrices(cornerSource,cornerPosts);matrices(stepSource,steps);matrices(gutterSource,gutters);matrices(ridgeSource,roofDetails);
-
-  [bodySource,body2,body3,roofSource,roofDark,windowSource,doorSource,trimSource,porchSource,chimneySource,pitchedRoofA,pitchedRoofB,cornerSource,stepSource,gutterSource,ridgeSource].forEach(m=>m.isVisible=true);
-
-  // Sidewalks, painted lane dashes and street lights around the town.
-  const sidewalkSource=sharedBox("sidewalk source",1,.24,1,mat("sidewalk concrete","#aaa99b"));
-  const dashSource=sharedBox("road marking source",1,.035,1,roadLine);
-  const lampPole=BABYLON.MeshBuilder.CreateCylinder("street lamp pole source",{height:1,diameter:.16,tessellation:6},scene);lampPole.material=metal;lampPole.position.y=-1000;lampPole.isVisible=false;
-  const lampHead=sharedBox("street lamp head source",1,1,1,mat("lamp housing","#343a3c"));
-  const sidewalks=[],dashes=[],lamps=[];
-  for(let i=0;i<mainRoad.length-1;i++){
-    const [x1,z1]=mainRoad[i],[x2,z2]=mainRoad[i+1],dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),ang=Math.atan2(dx,dz),mx=(x1+x2)/2,mz=(z1+z2)/2;
-    sidewalks.push(compose(mx+Math.cos(ang)*9,heightAt(mx,mz)+.48,mz-Math.sin(ang)*9,3,.24,len,ang));
-    sidewalks.push(compose(mx-Math.cos(ang)*9,heightAt(mx,mz)+.48,mz+Math.sin(ang)*9,3,.24,len,ang));
-    for(let t=0;t<len;t+=34){const q=t/len,px=x1+dx*q,pz=z1+dz*q;dashes.push(compose(px,heightAt(px,pz)+.52,pz, .35,.035,5,ang));}
-  }
-  for(let i=0;i<32;i++){
-    const x=55+(i%8)*24,z=-75+Math.floor(i/8)*42,y=heightAt(x,z);
-    lamps.push(compose(x+11,y+5,z, .16,10,.16)); 
-  }
-  matrices(sidewalkSource,sidewalks);matrices(dashSource,dashes);matrices(lampPole,lamps);
-  const lampHeads=lamps.map((m,i)=>{const x=55+(i%8)*24+11,z=-75+Math.floor(i/8)*42;return compose(x,heightAt(x,z)+10,z,1.1,.35,.6);});
-  matrices(lampHead,lampHeads);
-  [sidewalkSource,dashSource,lampPole,lampHead].forEach(m=>m.isVisible=true);
-  // Industrial zone with warehouses and tanks.
-  const warehouse=sharedBox("warehouse source",1,1,1,metal),warehouseItems=[];
-  for(let i=0;i<8;i++){const x=-265+(i%4)*24,z=-15+Math.floor(i/4)*28,y=heightAt(x,z);warehouseItems.push(compose(x,y+5,z,19,10,22,(i%2)*.08));}
-  matrices(warehouse,warehouseItems);warehouse.isVisible=true;
-  const tankMat=mat("fuel tank","#a7aaa2"),tank=BABYLON.MeshBuilder.CreateCylinder("tank source",{height:1,diameter:1,tessellation:12},scene);tank.material=tankMat;tank.isVisible=false;
-  const tankItems=[];for(let i=0;i<5;i++)tankItems.push(compose(-315+i*12,heightAt(-315+i*12,55)+5,55,6,10,6));matrices(tank,tankItems);tank.isVisible=true;
-
-  // Airfield on the southern plain: runway, taxiway and hangars.
-  function flatRect(name,x,z,w,d,y,material){const m=BABYLON.MeshBuilder.CreateGround(name,{width:w,height:d,subdivisions:1},scene);m.position.set(x,y,z);m.material=material;m.isPickable=false;return m;}
-  flatRect("airport runway",110,285,230,24,heightAt(110,285)+.55,roadMat);
-  flatRect("airport taxiway",110,263,100,8,heightAt(110,263)+.58,concrete);
-  const hangar=sharedBox("airport hangar source",1,1,1,metal),hangars=[];
-  for(let i=0;i<3;i++)hangars.push(compose(35+i*38,heightAt(35+i*38,245)+6,245,28,12,24,0));
-  matrices(hangar,hangars);hangar.isVisible=true;
-  const terminal=sharedBox("airport terminal source",1,1,1,houseB);matrices(terminal,[compose(150,heightAt(150,245)+5,245,42,10,20)]);terminal.isVisible=true;
-
-  // Military compound in the west: barracks, watchtowers and perimeter.
-  const baseBody=sharedBox("military barracks source",1,1,1,concrete),baseItems=[];
-  for(let i=0;i<5;i++)baseItems.push(compose(-340+i*17,heightAt(-340+i*17,-210)+3,-210,13,6,10));
-  matrices(baseBody,baseItems);baseBody.isVisible=true;
-  const tower=BABYLON.MeshBuilder.CreateCylinder("watchtower source",{height:1,diameter:1,tessellation:8},scene);tower.material=metal;tower.isVisible=false;
-  const towers=[];for(const [x,z] of [[-385,-250],[-285,-250],[-385,-165],[-285,-165]])towers.push(compose(x,heightAt(x,z)+7,z,3,14,3));matrices(tower,towers);tower.isVisible=true;
-
-  // Port on the eastern coast.
-  flatRect("port apron",365,45,80,55,heightAt(365,45)+.4,concrete);
-  const pier=sharedBox("port pier source",1,1,1,concrete);matrices(pier,[compose(405,heightAt(405,45)+1,45,45,2,12),compose(425,heightAt(425,45)+1,68,12,2,35)]);pier.isVisible=true;
-  const crane=BABYLON.MeshBuilder.CreateBox("port crane source",{width:1,height:1,depth:1},scene);crane.material=metal;crane.isVisible=false;
-  matrices(crane,[compose(370,heightAt(370,35)+12,35,3,24,3),compose(370,heightAt(370,35)+23,43,24,2,3),compose(380,heightAt(380,35)+12,43,2,22,2)]);crane.isVisible=true;
-
-  // River surface follows the winding valley, with three road bridges.
+  // Natural river remains, with no man-made road bridges.
   const riverLeft=[],riverRight=[];
   for(let i=0;i<riverPath.length;i++){
     const p=riverPath[i],a=riverPath[Math.max(0,i-1)],b=riverPath[Math.min(riverPath.length-1,i+1)];
@@ -235,67 +116,10 @@
     riverLeft.push(new BABYLON.Vector3(p[0]+nx*5.5,y,p[1]+nz*5.5));
     riverRight.push(new BABYLON.Vector3(p[0]-nx*5.5,y,p[1]-nz*5.5));
   }
-  const river=BABYLON.MeshBuilder.CreateRibbon("winding river",{
+  const river=BABYLON.MeshBuilder.CreateRibbon("natural winding river",{
     pathArray:[riverLeft,riverRight],sideOrientation:BABYLON.Mesh.DOUBLESIDE,closeArray:false,closePath:false
   },scene);
   river.material=water;river.isPickable=false;
-  const bridgeMat=mat("bridge stone and asphalt","#666d70"),bridgeRail=mat("bridge railings","#9a9d96");
-  for(const [x,z,angle] of [[-145,-145,.42],[-80,8,.45],[0,155,.42]]){
-    const deck=BABYLON.MeshBuilder.CreateBox("river bridge deck",{width:24,height:1.1,depth:15},scene);
-    deck.position.set(x,heightAt(x,z)+1.0,z);deck.rotation.y=angle;deck.material=bridgeMat;deck.isPickable=false;
-    for(const side of [-1,1]){
-      const rail=BABYLON.MeshBuilder.CreateBox("bridge guard rail",{width:24,height:1.1,depth:.35},scene);
-      rail.position.set(x+Math.cos(angle)*side*7.2,heightAt(x,z)+2.0,z-Math.sin(angle)*side*7.2);
-      rail.rotation.y=angle;rail.material=bridgeRail;rail.isPickable=false;
-    }
-  }
-
-  // SCHOOL DISTRICT: recognizable campus, sports field, gym and classroom wings.
-  const schoolMat=mat("school warm concrete","#c6b99d"),schoolRoof=mat("school roof red","#78483d");
-  const schoolMain=BABYLON.MeshBuilder.CreateBox("school main building",{width:48,height:10,depth:18},scene);
-  schoolMain.position.set(-55,heightAt(-55,-5)+5,-5);schoolMain.material=schoolMat;
-  const schoolWing=BABYLON.MeshBuilder.CreateBox("school classroom wing",{width:20,height:7,depth:15},scene);
-  schoolWing.position.set(-91,heightAt(-91,-5)+3.5,-5);schoolWing.material=houseB;
-  const schoolTop=BABYLON.MeshBuilder.CreateBox("school roof",{width:50,height:1.2,depth:20},scene);
-  schoolTop.position.set(-55,heightAt(-55,-5)+10.6,-5);schoolTop.material=schoolRoof;
-  const gym=BABYLON.MeshBuilder.CreateBox("school gymnasium",{width:27,height:8,depth:19},scene);
-  gym.position.set(-88,heightAt(-88,-42)+4,-42);gym.material=metal;
-  const field=flatRect("school football field",-54,-57,48,27,heightAt(-54,-57)+.42,forest);
-  const fieldLine=mat("football field lines","#e6e1c8");
-  for(const [x,z,w,d] of [[-54,-70,46,.25],[-54,-44,46,.25],[-77,-57,.25,26],[-31,-57,.25,26]]){
-    const line=flatRect("field marking",x,z,w,d,heightAt(x,z)+.52,fieldLine);
-  }
-  const schoolWindow=sharedBox("school window source",1,1,1,windowSource.material),schoolWindows=[];
-  for(let row=0;row<2;row++)for(let i=0;i<8;i++)schoolWindows.push(compose(-75+i*5.5,heightAt(-75+i*5.5,-14)+5.5+row*2.5,-14,2.2,1.6,.25));
-  matrices(schoolWindow,schoolWindows);schoolWindow.isVisible=true;
-
-  // POWER STATION: transformer yard, substations and twin cooling towers.
-  const plantPad=flatRect("power station concrete yard",-245,-215,95,72,heightAt(-245,-215)+.42,concrete);
-  const plantBuilding=BABYLON.MeshBuilder.CreateBox("power station turbine hall",{width:48,height:15,depth:28},scene);
-  plantBuilding.position.set(-245,heightAt(-245,-215)+7.5,-215);plantBuilding.material=metal;
-  const coolingMat=mat("cooling tower concrete","#b6b6aa");
-  for(const [x,z] of [[-275,-205],[-215,-205]]){
-    const tower=BABYLON.MeshBuilder.CreateCylinder("power station cooling tower",{height:24,diameterTop:17,diameterBottom:25,tessellation:16},scene);
-    tower.position.set(x,heightAt(x,z)+12,z);tower.material=coolingMat;
-    const rim=BABYLON.MeshBuilder.CreateCylinder("cooling tower rim",{height:1,diameter:18,tessellation:16},scene);
-    rim.position.set(x,heightAt(x,z)+23.7,z);rim.material=concrete;
-  }
-  const substationMat=mat("substation steel","#64777c");
-  for(let i=0;i<5;i++){
-    const p=BABYLON.MeshBuilder.CreateBox("substation transformer",{width:5,height:4,depth:5},scene);
-    p.position.set(-278+i*13,heightAt(-278+i*13,-245)+2,-245);p.material=substationMat;
-  }
-  // Taller city blocks distinguish the central urban core from the villages.
-  const apartmentMat=mat("city apartment facade","#a9aaa2");
-  for(let i=0;i<6;i++){
-    const x=95+(i%3)*27,z=-28+Math.floor(i/3)*34,y=heightAt(x,z);
-    const block=BABYLON.MeshBuilder.CreateBox("urban apartment block",{width:17,height:18+(i%2)*5,depth:15},scene);
-    block.position.set(x,y+9+(i%2)*2.5,z);block.material=apartmentMat;
-    for(let f=0;f<4;f++)for(let w=0;w<3;w++){
-      const win=BABYLON.MeshBuilder.CreateBox("apartment window",{width:2,height:1.6,depth:.16},scene);
-      win.position.set(x-5+w*5,y+3+f*4,z+7.6);win.material=windowSource.material;
-    }
-  }
 
   // Forests around the hills; one shared tree set with thin instances.
   const trunk=BABYLON.MeshBuilder.CreateCylinder("tree trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene);trunk.material=trunkMat;trunk.isVisible=false;
@@ -533,7 +357,18 @@
   for(const b of [bootL,bootR]){b.parent=player;b.position.y=.12;b.material=shoeMat;}bootL.position.x=-.17;bootR.position.x=.17;bootL.position.z=.07;bootR.position.z=.07;
   const eyeMat=mat("explorer eyes","#202528",.35);
   for(const x of [-.085,.085]){const eye=BABYLON.MeshBuilder.CreateSphere("explorer eye",{diameter:.045,segments:6},scene);eye.parent=player;eye.position.set(x,2.015,.195);eye.material=eyeMat;}
-  player.position.set(0,heightAt(0,-80),-80);camera.target=new BABYLON.Vector3(0,heightAt(0,-80)+1.6,-80);camera.radius=95;camera.alpha=-Math.PI/2;
+  // Opening scene: the survivor washes ashore after a shipwreck.
+  const wreckWood=mat("weathered shipwreck wood","#59402d",.94),wreckDark=mat("broken ship hull","#302b27",.96);
+  const wreck=BABYLON.MeshBuilder.CreateBox("shipwreck broken hull",{width:5.5,height:1.25,depth:12},scene);
+  wreck.position.set(379,heightAt(379,72)+.35,72);wreck.rotation.set(.08,.42,.22);wreck.material=wreckDark;wreck.isPickable=false;
+  const wreckDeck=BABYLON.MeshBuilder.CreateBox("shipwreck broken deck",{width:4.4,height:.35,depth:7.5},scene);
+  wreckDeck.position.set(378,heightAt(378,72)+1.05,72);wreckDeck.rotation.set(.1,.42,.18);wreckDeck.material=wreckWood;wreckDeck.isPickable=false;
+  for(let i=0;i<5;i++){
+    const plank=BABYLON.MeshBuilder.CreateBox("shipwreck scattered plank "+i,{width:.28,height:.18,depth:2.2+(i%3)},scene);
+    const px=372+(i%3)*4,pz=63+Math.floor(i/3)*10;
+    plank.position.set(px,heightAt(px,pz)+.18,pz);plank.rotation.y=i*.73;plank.rotation.z=(i%2?.18:-.12);plank.material=wreckWood;plank.isPickable=false;
+  }
+  player.position.set(350,heightAt(350,60),60);camera.target=new BABYLON.Vector3(350,heightAt(350,60)+1.6,60);camera.radius=95;camera.alpha=-Math.PI/2;
 
   // SHOVELS: three discoverable tools placed in different island regions.
   const shovelHandleMat=mat("shovel wooden handles","#765033"),shovelMetalMat=mat("shovel steel blades","#879398",.48);
