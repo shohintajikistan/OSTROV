@@ -442,10 +442,45 @@
   matrices(cropSource,cropRows);matrices(fruitTrunk,fruitTrunks);matrices(fruitCanopy,fruitCrowns);
   cropSource.isVisible=true;fruitTrunk.isVisible=true;fruitCanopy.isVisible=true;
 
-  // Player placeholder and follow camera.
-  const player=BABYLON.MeshBuilder.CreateCapsule("explorer",{height:2.2,radius:.48},scene);player.material=mat("explorer outfit","#e7e4d6");
-  const head=BABYLON.MeshBuilder.CreateSphere("explorer head",{diameter:.72,segments:8},scene);head.position.y=1.35;head.parent=player;head.material=mat("skin","#c99570");
-  player.position.set(0,heightAt(0,0)+1.15,-80);camera.target=player.position.clone().add(new BABYLON.Vector3(0,2,0));camera.radius=95;camera.alpha=-Math.PI/2;
+  // REALISTIC GRASS TUFTS: small tapered blades, grouped as thin instances for mobile performance.
+  const grassBladeMat=mat("sunlit meadow grass","#789653",.96),grassBladeMat2=mat("deep grass blades","#4f713d",.98);
+  function makeBlade(name,material){
+    const mesh=new BABYLON.Mesh(name,scene),p=[-.075,0,0,.075,0,0,-.035,.52,0,.035,.52,0,0,.82,.025],ix=[0,2,1,1,2,3,2,4,3];
+    const vd=new BABYLON.VertexData();vd.positions=p;vd.indices=ix;vd.normals=[];BABYLON.VertexData.ComputeNormals(p,ix,vd.normals);vd.applyToMesh(mesh,true);
+    mesh.material=material;mesh.isVisible=false;mesh.isPickable=false;return mesh;
+  }
+  const grassBladeA=makeBlade("grass blade source A",grassBladeMat),grassBladeB=makeBlade("grass blade source B",grassBladeMat2),grassA=[],grassB=[];
+  for(let i=0;i<3600;i++){
+    const x=(rand()-.5)*820,z=(rand()-.5)*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
+    if(r>.89||r<.34||(x>38&&x<245&&z>-150&&z<35)||(x<-300&&z<-165)||riverDistance(x,z)<13)continue;
+    const y=heightAt(x,z);if(y<1||y>55)continue;
+    if(Math.abs(z-285)<15&&x>0&&x<230)continue;
+    let nearRoad=false;for(let q=0;q<mainRoad.length-1;q++)if(segmentDistance(x,z,mainRoad[q],mainRoad[q+1])<9){nearRoad=true;break;}
+    if(nearRoad)continue;
+    const scale=.55+rand()*.9,yaw=rand()*Math.PI*2;
+    for(let blade=0;blade<3;blade++){
+      const a=yaw+blade*Math.PI/3,px=x+(rand()-.5)*.22,pz=z+(rand()-.5)*.22,m=composeTilt(px,y+.025,pz,scale,scale,scale,a,(rand()-.5)*.18);
+      (blade===1?grassB:grassA).push(m);
+    }
+  }
+  matrices(grassBladeA,grassA);matrices(grassBladeB,grassB);grassBladeA.isVisible=true;grassBladeB.isVisible=true;
+
+  // PLAYER: grounded human character with separate body parts and a simple walk cycle.
+  const player=new BABYLON.TransformNode("explorer grounded root",scene);
+  const outfit=mat("explorer jacket","#4c6570",.82),pants=mat("explorer trousers","#343d43",.9),skin=mat("explorer natural skin","#bd8968",.9),shoeMat=mat("explorer boots","#292b2b",.92);
+  const torso=BABYLON.MeshBuilder.CreateCapsule("explorer torso",{height:1.12,radius:.29,tessellation:8},scene);torso.parent=player;torso.position.y=1.18;torso.scaling.z=.72;torso.material=outfit;
+  const pelvis=BABYLON.MeshBuilder.CreateBox("explorer pelvis",{width:.48,height:.3,depth:.27},scene);pelvis.parent=player;pelvis.position.y=.62;pelvis.material=pants;
+  const head=BABYLON.MeshBuilder.CreateSphere("explorer head",{diameter:.43,segments:12},scene);head.parent=player;head.position.y=1.98;head.material=skin;
+  const neck=BABYLON.MeshBuilder.CreateCylinder("explorer neck",{height:.18,diameter:.17,tessellation:8},scene);neck.parent=player;neck.position.y=1.73;neck.material=skin;
+  const armL=BABYLON.MeshBuilder.CreateCapsule("explorer left arm",{height:.88,radius:.13,tessellation:7},scene),armR=BABYLON.MeshBuilder.CreateCapsule("explorer right arm",{height:.88,radius:.13,tessellation:7},scene);
+  for(const a of [armL,armR]){a.parent=player;a.position.y=1.17;a.material=outfit;}armL.position.x=-.39;armR.position.x=.39;armL.rotation.z=-.12;armR.rotation.z=.12;
+  const legL=BABYLON.MeshBuilder.CreateCapsule("explorer left leg",{height:.82,radius:.15,tessellation:7},scene),legR=BABYLON.MeshBuilder.CreateCapsule("explorer right leg",{height:.82,radius:.15,tessellation:7},scene);
+  for(const l of [legL,legR]){l.parent=player;l.position.y=.48;l.material=pants;}legL.position.x=-.17;legR.position.x=.17;
+  const bootL=BABYLON.MeshBuilder.CreateBox("explorer left boot",{width:.25,height:.16,depth:.4},scene),bootR=BABYLON.MeshBuilder.CreateBox("explorer right boot",{width:.25,height:.16,depth:.4},scene);
+  for(const b of [bootL,bootR]){b.parent=player;b.position.y=.12;b.material=shoeMat;}bootL.position.x=-.17;bootR.position.x=.17;bootL.position.z=.07;bootR.position.z=.07;
+  const eyeMat=mat("explorer eyes","#202528",.35);
+  for(const x of [-.085,.085]){const eye=BABYLON.MeshBuilder.CreateSphere("explorer eye",{diameter:.045,segments:6},scene);eye.parent=player;eye.position.set(x,2.015,.195);eye.material=eyeMat;}
+  player.position.set(0,heightAt(0,-80),-80);camera.target=new BABYLON.Vector3(0,heightAt(0,-80)+1.6,-80);camera.radius=95;camera.alpha=-Math.PI/2;
 
   // Touch controls.
   const joystick=document.getElementById("joystick"),stick=document.getElementById("stick"),input={x:0,y:0};let joyPointer=null;
@@ -457,8 +492,13 @@
   const keys={};window.addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
   scene.onBeforeRenderObservable.add(()=>{
     const dt=Math.min(engine.getDeltaTime()/1000,.04),forward=input.y*-1+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=input.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
-    if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(17*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);player.position.y=heightAt(player.position.x,player.position.z)+1.15;player.rotation.y=Math.atan2(move.x,move.z);}
-    camera.target=BABYLON.Vector3.Lerp(camera.target,player.position.add(new BABYLON.Vector3(0,2,0)),Math.min(1,dt*4));
+    let walking=false;
+    if(Math.abs(forward)+Math.abs(side)>.02){const f=new BABYLON.Vector3(Math.sin(camera.alpha),0,Math.cos(camera.alpha)),right=new BABYLON.Vector3(f.z,0,-f.x),move=f.scale(forward).add(right.scale(side));move.normalize();player.position.addInPlace(move.scale(13*dt));player.position.x=BABYLON.Scalar.Clamp(player.position.x,-410,410);player.position.z=BABYLON.Scalar.Clamp(player.position.z,-330,330);player.rotation.y=Math.atan2(move.x,move.z);walking=true;}
+    player.position.y=heightAt(player.position.x,player.position.z);
+    const walkPhase=performance.now()*.009,step=walking?Math.sin(walkPhase)*.48:0;
+    legL.rotation.x=step;legR.rotation.x=-step;armL.rotation.x=-step*.72;armR.rotation.x=step*.72;
+    torso.position.y=1.18+(walking?Math.abs(Math.sin(walkPhase*2))*.035:0);
+    camera.target=BABYLON.Vector3.Lerp(camera.target,player.position.add(new BABYLON.Vector3(0,1.65,0)),Math.min(1,dt*4));
     const t=performance.now()*.001;if(document.getElementById("wind").checked){crown.rotation.z=Math.sin(t*.7)*.012;crown2.rotation.z=Math.sin(t*.7+.4)*.016;}
     water.albedoColor.set(.045+.015*Math.sin(t*.3),.28+.025*Math.sin(t*.25),.34+.025*Math.sin(t*.2));
   });
