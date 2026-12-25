@@ -55,7 +55,7 @@
       function loadScript(url,onFail){
         const script=document.createElement("script");
         script.src=url;script.onload=function(){
-          const game=document.createElement("script");game.src="./src/main.js";
+          const game=document.createElement("script");game.src="./src/main.js?v=ostrov-fix-stonea-20261225";
           game.onerror=function(){report("не удалось загрузить src/main.js");};
           document.body.appendChild(game);
         };
