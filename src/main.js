@@ -24,6 +24,40 @@
   const grass=mat("grass","#66834a"),forest=mat("forest green","#285c39"),trunkMat=mat("tree bark","#68472e");
   const houseA=mat("house plaster","#c9b99a"),houseB=mat("house cream","#d7d0b9"),houseC=mat("house faded blue","#899b9c"),roof=mat("terracotta roof","#8c5140"),roof2=mat("dark roof","#596267"),concrete=mat("concrete","#858783"),metal=mat("hangar metal","#64747a");
 
+  // Procedural PBR surface maps: fine grain, tile seams, concrete wear and asphalt aggregate.
+  function surfaceMap(name,base,kind){
+    const size=512,tex=new BABYLON.DynamicTexture(name,{width:size,height:size},scene,false),ctx=tex.getContext();
+    const image=ctx.createImageData(size,size),seed0=Array.from(name).reduce((a,c)=>a+c.charCodeAt(0),173);
+    let seed=seed0>>>0;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    const rgb=[parseInt(base.slice(1,3),16),parseInt(base.slice(3,5),16),parseInt(base.slice(5,7),16)];
+    for(let i=0;i<size*size;i++){const n=(random()-.5)*(kind==="asphalt"?34:kind==="concrete"?24:kind==="roof"?18:14),j=i*4;image.data[j]=Math.max(0,Math.min(255,rgb[0]+n));image.data[j+1]=Math.max(0,Math.min(255,rgb[1]+n));image.data[j+2]=Math.max(0,Math.min(255,rgb[2]+n));image.data[j+3]=255;}
+    ctx.putImageData(image,0,0);
+    if(kind==="roof"){
+      for(let y=0;y<size;y+=32){ctx.strokeStyle="rgba(35,24,20,.42)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(size,y);ctx.stroke();
+        for(let x=(Math.floor(y/32)%2)*24;x<size;x+=48){ctx.strokeStyle="rgba(245,220,190,.17)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+32);ctx.stroke();}}
+    }else if(kind==="asphalt"){
+      for(let i=0;i<900;i++){const x=random()*size,y=random()*size,r=.4+random()*1.7;ctx.fillStyle=random()>.5?"rgba(220,220,210,.12)":"rgba(5,8,9,.2)";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+    }else if(kind==="concrete"){
+      for(let i=0;i<35;i++){const x=random()*size,y=random()*size;ctx.strokeStyle="rgba(35,38,36,.13)";ctx.lineWidth=1+random()*2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(random()-.5)*75,y+random()*55);ctx.stroke();}
+    }else if(kind==="metal"){
+      for(let x=0;x<size;x+=64){ctx.fillStyle="rgba(10,20,25,.18)";ctx.fillRect(x,0,2,size);ctx.fillStyle="rgba(240,245,245,.12)";ctx.fillRect(x+3,0,1,size);}
+    }else{
+      for(let i=0;i<1200;i++){const x=random()*size,y=random()*size;ctx.fillStyle=random()>.5?"rgba(255,255,255,.08)":"rgba(25,25,20,.08)";ctx.fillRect(x,y,1+random()*2,1+random()*2);}
+    }
+    tex.update(false);tex.wrapU=tex.wrapV=BABYLON.Texture.WRAP_ADDRESSMODE;tex.uScale=3;tex.vScale=3;return tex;
+  }
+  function detailMaterial(material,base,kind,normalStrength=.12){
+    const map=surfaceMap(material.name+" surface",base,kind);material.albedoTexture=map;material.bumpTexture=map;material.bumpTexture.level=normalStrength;material.roughness=kind==="metal"?.72:kind==="asphalt"?.94:.88;
+  }
+  detailMaterial(roadMat,"#343b3d","asphalt",.16);
+  detailMaterial(concrete,"#858783","concrete",.13);
+  detailMaterial(houseA,"#c9b99a","plaster",.08);
+  detailMaterial(houseB,"#d7d0b9","plaster",.08);
+  detailMaterial(houseC,"#899b9c","plaster",.08);
+  detailMaterial(roof,"#8c5140","roof",.2);
+  detailMaterial(roof2,"#596267","roof",.18);
+  detailMaterial(metal,"#64747a","metal",.12);
+
   // Large irregular island. The terrain is one mesh to keep draw calls low.
   const WORLD=920,HALF=WORLD/2;
   function coastRadius(a){return 1+.055*Math.sin(a*3+.6)+.035*Math.cos(a*5-1.2)+.018*Math.sin(a*9);}
