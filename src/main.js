@@ -349,7 +349,7 @@
         const y=heightAt(x,z);if(y<1||y>55)continue;
         if(Math.abs(z-285)<16&&x>0&&x<230)continue;
         const col=Math.min(GRASS_COLS-1,Math.floor((x+410)/82)),row=Math.min(GRASS_ROWS-1,Math.floor((z+340)/85));
-        const bucket=grassChunks[row*GRASS_COLS+col],scale=.55+rand()*.9,yaw=rand()*Math.PI*2;
+        const bucket=grassChunks[row*GRASS_COLS+col],scale=.8+rand()*.8,yaw=rand()*Math.PI*2;
         for(let blade=0;blade<3;blade++){
           const a=yaw+blade*Math.PI/3,px=x+(rand()-.5)*.22,pz=z+(rand()-.5)*.22;
           bucket[blade===1?1:0].push(composeTilt(px,y+.42,pz,scale,scale,scale,a,(rand()-.5)*.18));
