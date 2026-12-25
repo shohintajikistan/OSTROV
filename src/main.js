@@ -509,7 +509,7 @@
     const s={low:{scale:1.7,hemi:.9,sun:.95},medium:{scale:1.35,hemi:.82,sun:1.2},high:{scale:1.05,hemi:.78,sun:1.35}}[level];
     engine.setHardwareScalingLevel(s.scale);hemi.intensity=s.hemi;sun.intensity=s.sun;scene.fogDensity=level==="low"?.0011:.00075;
     if(shadowGenerator){shadowGenerator.dispose();shadowGenerator=null;}
-    if(shadowToggle.checked&&level!=="low"){shadowGenerator=new BABYLON.ShadowGenerator(level==="high"?1024:512,sun);shadowGenerator.useBlurExponentialShadowMap=true;shadowGenerator.blurKernel=level==="high"?12:6;shadowGenerator.addShadowCaster(player);
+    if(shadowToggle.checked&&level!=="low"){shadowGenerator=new BABYLON.ShadowGenerator(level==="high"?1024:512,sun);shadowGenerator.useBlurExponentialShadowMap=true;shadowGenerator.blurKernel=level==="high"?12:6;[torso,pelvis,head,neck,armL,armR,legL,legR,bootL,bootR].forEach(part=>shadowGenerator.addShadowCaster(part));
       [bodySource,body2,body3,roofSource,roofDark,pitchedRoofA,pitchedRoofB,warehouse,hangar,terminal,trunk,crown].forEach(m=>{if(m)shadowGenerator.addShadowCaster(m);});
       player.receiveShadows=true;}
     stats.textContent="Режим: "+({low:"Эконом",medium:"Баланс",high:"Максимум"}[level])+" · большой остров · цель 30 FPS";
