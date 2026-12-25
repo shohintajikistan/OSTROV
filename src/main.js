@@ -527,7 +527,7 @@
     engine.setHardwareScalingLevel(s.scale);hemi.intensity=s.hemi;sun.intensity=s.sun;scene.fogDensity=level==="low"?.0011:.00075;
     if(shadowGenerator){shadowGenerator.dispose();shadowGenerator=null;}
     if(shadowToggle.checked&&level!=="low"){shadowGenerator=new BABYLON.ShadowGenerator(level==="high"?1024:512,sun);shadowGenerator.useBlurExponentialShadowMap=true;shadowGenerator.blurKernel=level==="high"?12:6;[torso,pelvis,head,neck,armL,armR,legL,legR,bootL,bootR].forEach(part=>shadowGenerator.addShadowCaster(part));
-      [trunk,crown,crown2,wreck,wreckDeck].forEach(m=>{if(m)shadowGenerator.addShadowCaster(m);});
+      [wreck,wreckDeck].forEach(m=>{if(m)shadowGenerator.addShadowCaster(m);});
       player.receiveShadows=true;}
     stats.textContent="Режим: "+({low:"Эконом",medium:"Баланс",high:"Максимум"}[level])+" · большой остров · цель 30 FPS";
   }
