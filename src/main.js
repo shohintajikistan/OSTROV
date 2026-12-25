@@ -348,51 +348,103 @@
   matrices(boulderSource,boulders);matrices(boulderWarmSource,boulderWarm);
   boulderSource.isVisible=true;boulderWarmSource.isVisible=true;
 
-  // ISLAND MEADOW: preserve all 300,000 blades, but build in small frames
-  // so the player can enter the world before vegetation generation finishes.
-  const grassBladeMat=mat("sunlit meadow grass","#789653",.96),grassBladeMat2=mat("deep grass blades","#4f713d",.98);
+  // TROPICAL GRASS STREAMING: five million blades across the island.
+  // Only nearby cells are generated and kept in GPU thin-instance batches.
+  const grassBladeMat=mat("sunlit tropical grass","#789653",.96),grassBladeMat2=mat("deep tropical grass","#4f713d",.98);
   function makeBlade(name,material){
     const mesh=new BABYLON.Mesh(name,scene),p=[-.095,0,0,.095,0,0,-.045,.58,0,.045,.58,0,0,.92,.025],ix=[0,2,1,1,2,3,2,4,3];
     const vd=new BABYLON.VertexData();vd.positions=p;vd.indices=ix;vd.normals=[];BABYLON.VertexData.ComputeNormals(p,ix,vd.normals);vd.applyToMesh(mesh,true);
     mesh.material=material;mesh.isVisible=false;mesh.isPickable=false;return mesh;
   }
   const grassBladeA=makeBlade("grass blade source A",grassBladeMat),grassBladeB=makeBlade("grass blade source B",grassBladeMat2);
-  const GRASS_COLS=10,GRASS_ROWS=8,GRASS_TOTAL=300000,grassChunks=Array.from({length:GRASS_COLS*GRASS_ROWS},()=>[[],[]]);
+  const GRASS_COLS=10,GRASS_ROWS=8,GRASS_TOTAL=5000000,GRASS_CELL_W=82,GRASS_CELL_H=85;
+  const GRASS_LOAD_RADIUS=175,GRASS_UNLOAD_RADIUS=235;
   const grassChunkMeshes=[];
-  let grassPlaced=0,grassAttempts=0,grassVisibilityTimer=0,grassReady=false;
-  async function buildGrass(){
-    const batchAttempts=2200,maxAttempts=GRASS_TOTAL*8;
-    while(grassPlaced<GRASS_TOTAL&&grassAttempts<maxAttempts){
-      const stopAt=grassAttempts+batchAttempts;
-      while(grassPlaced<GRASS_TOTAL&&grassAttempts<stopAt&&grassAttempts<maxAttempts){
-        grassAttempts++;
-        const x=-410+rand()*820,z=-340+rand()*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
-        if(r>.90||r<.34||riverDistance(x,z)<13)continue;
-        const y=heightAt(x,z);if(y<1||y>55)continue;
-        if(Math.abs(z-285)<16&&x>0&&x<230)continue;
-        const col=Math.min(GRASS_COLS-1,Math.floor((x+410)/82)),row=Math.min(GRASS_ROWS-1,Math.floor((z+340)/85));
-        const bucket=grassChunks[row*GRASS_COLS+col],scale=.8+rand()*.8,yaw=rand()*Math.PI*2;
-        for(let blade=0;blade<3;blade++){
-          const a=yaw+blade*Math.PI/3,px=x+(rand()-.5)*.22,pz=z+(rand()-.5)*.22;
-          bucket[blade===1?1:0].push(composeTilt(px,y+.42,pz,scale,scale,scale,a,(rand()-.5)*.18));
+  let grassVisibilityTimer=0,grassLoadedBlades=0,grassStreamingBusy=false;
+  function grassPointValid(x,z){
+    const r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
+    if(r>.90||r<.34||riverDistance(x,z)<13)return false;
+    const y=heightAt(x,z);if(y<1||y>55)return false;
+    if(Math.abs(z-285)<16&&x>0&&x<230)return false;
+    return true;
+  }
+  const grassChunkStates=Array.from({length:GRASS_COLS*GRASS_ROWS},(_,index)=>{
+    const col=index%GRASS_COLS,row=Math.floor(index/GRASS_COLS);
+    const x0=-410+col*GRASS_CELL_W,z0=-340+row*GRASS_CELL_H;
+    let valid=0;
+    for(let sz=0;sz<10;sz++)for(let sx=0;sx<10;sx++){
+      const x=x0+(sx+.5)*GRASS_CELL_W/10,z=z0+(sz+.5)*GRASS_CELL_H/10;
+      if(grassPointValid(x,z))valid++;
+    }
+    return {index,col,row,x0,z0,cx:x0+GRASS_CELL_W/2,cz:z0+GRASS_CELL_H/2,weight:valid/100,target:0,loaded:0,loading:false,queued:false,meshes:[]};
+  });
+  const grassWeightTotal=grassChunkStates.reduce((sum,c)=>sum+c.weight,0);
+  let grassAllocated=0;
+  for(const c of grassChunkStates){c.target=grassWeightTotal>0?Math.floor(GRASS_TOTAL*c.weight/grassWeightTotal):0;grassAllocated+=c.target;}
+  for(const c of grassChunkStates){if(grassAllocated>=GRASS_TOTAL)break;if(c.weight>0){c.target++;grassAllocated++;}}
+  async function buildGrassChunk(chunk){
+    chunk.loading=true;
+    const buckets=[[],[]],target=chunk.target;
+    let placed=0,attempts=0;
+    let localSeed=(49217+chunk.index*2654435761)>>>0;
+    const localRand=()=>{localSeed=(localSeed*1664525+1013904223)>>>0;return localSeed/4294967296;};
+    const neededSamples=Math.ceil(target/3);
+    const maxAttempts=Math.max(1200,Math.ceil(neededSamples/Math.max(.025,chunk.weight)*5));
+    const batchAttempts=1500;
+    while(placed<target&&attempts<maxAttempts){
+      const stopAt=Math.min(maxAttempts,attempts+batchAttempts);
+      while(placed<target&&attempts<stopAt){
+        attempts++;
+        const x=chunk.x0+localRand()*GRASS_CELL_W,z=chunk.z0+localRand()*GRASS_CELL_H;
+        if(!grassPointValid(x,z))continue;
+        const y=heightAt(x,z),scale=.8+localRand()*.8,yaw=localRand()*Math.PI*2;
+        const count=Math.min(3,target-placed);
+        for(let blade=0;blade<count;blade++){
+          const angle=yaw+blade*Math.PI/3,px=x+(localRand()-.5)*.22,pz=z+(localRand()-.5)*.22;
+          buckets[blade===1?1:0].push(composeTilt(px,y+.42,pz,scale,scale,scale,angle,(localRand()-.5)*.18));
         }
-        grassPlaced+=3;
+        placed+=count;
+      }
+      if(Math.hypot(chunk.cx-player.position.x,chunk.cz-player.position.z)>GRASS_UNLOAD_RADIUS){
+        chunk.loading=false;chunk.queued=false;return;
       }
       await new Promise(resolve=>requestAnimationFrame(resolve));
     }
-    grassChunks.forEach((bucket,index)=>{
-      const col=index%GRASS_COLS,row=Math.floor(index/GRASS_COLS),cx=-369+col*82,cz=-297.5+row*85;
+    if(placed>0&&Math.hypot(chunk.cx-player.position.x,chunk.cz-player.position.z)<=GRASS_UNLOAD_RADIUS){
       for(let type=0;type<2;type++){
-        if(!bucket[type].length)continue;
-        const mesh=(type===0?grassBladeA:grassBladeB).clone("grass chunk "+index+" "+type);
-        mesh.isVisible=false;matrices(mesh,bucket[type]);grassChunkMeshes.push({mesh,x:cx,z:cz});
+        if(!buckets[type].length)continue;
+        const mesh=(type===0?grassBladeA:grassBladeB).clone("grass chunk "+chunk.index+" "+type);
+        mesh.isVisible=true;mesh.isPickable=false;matrices(mesh,buckets[type]);
+        chunk.meshes.push(mesh);grassChunkMeshes.push(mesh);
       }
-    });
-    grassBladeA.dispose();grassBladeB.dispose();grassReady=true;
+      chunk.loaded=placed;grassLoadedBlades+=placed;
+    }
+    chunk.loading=false;chunk.queued=false;
+  }
+  async function processGrassQueue(){
+    if(grassStreamingBusy)return;
+    grassStreamingBusy=true;
+    try{
+      while(true){
+        const next=grassChunkStates.filter(c=>c.queued&&!c.loading&&!c.loaded&&Math.hypot(c.cx-player.position.x,c.cz-player.position.z)<=GRASS_LOAD_RADIUS)
+          .sort((a,b)=>Math.hypot(a.cx-player.position.x,a.cz-player.position.z)-Math.hypot(b.cx-player.position.x,b.cz-player.position.z))[0];
+        if(!next)break;
+        next.queued=false;
+        await buildGrassChunk(next);
+      }
+    }finally{grassStreamingBusy=false;}
   }
   function updateGrassVisibility(dt){
-    grassVisibilityTimer-=dt;if(grassVisibilityTimer>0)return;grassVisibilityTimer=.35;
-    for(const chunk of grassChunkMeshes)chunk.mesh.isVisible=Math.hypot(chunk.x-player.position.x,chunk.z-player.position.z)<125;
+    grassVisibilityTimer-=dt;if(grassVisibilityTimer>0)return;grassVisibilityTimer=.45;
+    for(const chunk of grassChunkStates){
+      const distance=Math.hypot(chunk.cx-player.position.x,chunk.cz-player.position.z);
+      if(distance<=GRASS_LOAD_RADIUS&&!chunk.loaded&&!chunk.loading&&!chunk.queued&&chunk.target>0)chunk.queued=true;
+      if(distance>GRASS_UNLOAD_RADIUS&&chunk.loaded){
+        chunk.meshes.forEach(mesh=>{mesh.dispose();const i=grassChunkMeshes.indexOf(mesh);if(i>=0)grassChunkMeshes.splice(i,1);});
+        chunk.meshes=[];grassLoadedBlades-=chunk.loaded;chunk.loaded=0;
+      }
+    }
+    processGrassQueue();
   }
 
   // PLAYER: grounded human character with separate body parts and a simple walk cycle.
