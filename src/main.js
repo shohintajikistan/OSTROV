@@ -550,7 +550,6 @@
   const nearestShovel=()=>shovelObjects.filter(o=>!o.taken).sort((a,b)=>Math.hypot(a.x-player.position.x,a.z-player.position.z)-Math.hypot(b.x-player.position.x,b.z-player.position.z))[0];
   const questPanel=document.getElementById("questPanel");
   document.getElementById("questToggle").addEventListener("click",()=>questPanel.classList.toggle("hidden"));
-  document.getElementById("digButton").addEventListener("click",()=>{
   const dugPatches=[];
   document.getElementById("digButton").addEventListener("click",()=>{
     if(!hasShovel){showStatus("Подойди к лопате — она подберётся автоматически.");return;}
