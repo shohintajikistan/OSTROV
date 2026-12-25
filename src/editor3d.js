@@ -21,18 +21,52 @@ const reef=B.MeshBuilder.CreateTorus("reef shelf",{diameter:94,thickness:1.8,tes
 const marks=[];let selected="mountain",brush=2,undo=[];
 const old=localStorage.getItem("ostrov_island_map_v1");if(old){try{let d=JSON.parse(old);if(Array.isArray(d.marks))marks.push(...d.marks);}catch(e){}}
 function groundY(x,z){let r=Math.min(.999,Math.hypot(x,z)/R),a=Math.atan2(z,x);return heightAt(r,a)+.08;}
-function makeObj(m){let x=(m.x-500)/18,z=(m.y-350)/14,y=groundY(x,z),s=m.s||1,id=m.id||0;
-const root=new B.TransformNode("placed "+m.t,scene);root.position.set(x,y,z);root.scaling.setAll(.7+s*.32);
-if(m.t==="mountain"){let cone=B.MeshBuilder.CreateCylinder("mountain",{diameterTop:0,diameterBottom:3.4,height:4.4,tessellation:7},scene);cone.parent=root;cone.position.y=1.7;cone.material=rock;let cap=B.MeshBuilder.CreateCylinder("snow cap",{diameterTop:0,diameterBottom:1.15,height:1.25,tessellation:7},scene);cap.parent=root;cap.position.y=3.55;cap.material=snow;}
-else if(m.t==="hill"){let h=B.MeshBuilder.CreateSphere("hill",{diameter:3,segments:12},scene);h.parent=root;h.scaling.y=.43;h.position.y=.48;h.material=grass;}
-else if(m.t==="tree"||m.t==="palm"){let trunk=B.MeshBuilder.CreateCylinder("trunk",{height:2.3,diameter:.34},scene);trunk.parent=root;trunk.position.y=1.15;trunk.material=wood;if(m.t==="tree"){let crown=B.MeshBuilder.CreateSphere("crown",{diameter:2.6,segments:8},scene);crown.parent=root;crown.position.y=2.55;crown.material=leaf;}else{for(let k=0;k<7;k++){let a=k*Math.PI*2/7,fr=B.MeshBuilder.CreateCylinder("palm frond",{height:2.3,diameterTop:.04,diameterBottom:.3,tessellation:5},scene);fr.parent=root;fr.position.set(Math.cos(a)*.7,2.55,Math.sin(a)*.7);fr.rotation.z=-Math.cos(a)*.9;fr.rotation.x=Math.sin(a)*.9;fr.material=leaf2;}}}
-else if(m.t==="bush"){for(let k=0;k<4;k++){let b=B.MeshBuilder.CreateSphere("bush",{diameter:1.25,segments:7},scene);b.parent=root;b.position.set((k%2)*.7-.35,.48,Math.floor(k/2)*.7-.35);b.material=k%2?leaf:leaf2;}}
-else if(m.t==="rock"){let r=B.MeshBuilder.CreatePolyhedron("rock",{type:1,size:1.1},scene);r.parent=root;r.position.y=.55;r.material=rock;}
-else if(m.t==="grass"){for(let k=0;k<8;k++){let blade=B.MeshBuilder.CreateCylinder("grass",{height:.7+((k*17)%5)*.09,diameterTop:.015,diameterBottom:.08,tessellation:3},scene);blade.parent=root;blade.position.set(Math.sin(k*9)*.5,.35,Math.cos(k*9)*.5);blade.rotation.z=(k%3-1)*.35;blade.material=leaf2;}}
-else if(m.t==="beach"){let patch=B.MeshBuilder.CreateDisc("sand patch",{radius:1.4,tessellation:20},scene);patch.parent=root;patch.position.y=.02;patch.rotation.x=Math.PI/2;patch.material=sand;}
-else if(m.t==="river"){let path=[new B.Vector3(-1.6,.03,-.6),new B.Vector3(-.5,.035,.2),new B.Vector3(.5,.04,-.2),new B.Vector3(1.6,.03,.5)];let tube=B.MeshBuilder.CreateTube("river",{path,radius:.28,tessellation:8},scene);tube.parent=root;tube.material=water;}
-else if(m.t==="island"){let pebble=B.MeshBuilder.CreateSphere("islet",{diameter:2.2,segments:8},scene);pebble.parent=root;pebble.position.y=.15;pebble.scaling.y=.3;pebble.material=sand;let green=B.MeshBuilder.CreateSphere("islet green",{diameter:1.65,segments:8},scene);green.parent=root;green.position.y=.36;green.scaling.y=.3;green.material=grass;}
-root.getChildMeshes().forEach(mesh=>mesh.isPickable=false);return root;}
+function makeObj(m){
+const x=(m.x-500)/18,z=(m.y-350)/14,y=groundY(x,z),s=m.s||1,id=m.id||1;
+const seed=(id*9301+49297)%233280;let rnd=seed/233280;
+const rand=()=>{rnd=(rnd*9301+49297)%233280;return rnd/233280;};
+const root=new B.TransformNode("placed "+m.t,scene);root.position.set(x,y,z);
+root.rotation.y=rand()*Math.PI*2;const scale=.78+s*.25;root.scaling.setAll(scale);
+function mesh(name,verts,inds,material){const vd=new B.VertexData();vd.positions=verts;vd.indices=inds;const n=[];B.VertexData.ComputeNormals(verts,inds,n);vd.normals=n;const o=new B.Mesh(name,scene);vd.applyToMesh(o,true);o.parent=root;o.material=material;return o;}
+function organicBlob(name,rx,ry,rz,material,detail=9){
+const v=[],ix=[],rings=detail,steps=detail+2;
+for(let j=0;j<=rings;j++){const phi=Math.PI*j/rings;for(let i=0;i<=steps;i++){const a=2*Math.PI*i/steps;const wob=1+.13*Math.sin(a*3+id*.013)*Math.sin(phi*4)+.07*Math.cos(a*5+phi*3+id);v.push(Math.cos(a)*Math.sin(phi)*rx*wob,Math.cos(phi)*ry*(1+.07*Math.sin(a*4+id)),Math.sin(a)*Math.sin(phi)*rz*wob);}}
+for(let j=0;j<rings;j++)for(let i=0;i<steps;i++){const a=j*(steps+1)+i,b=a+steps+1;ix.push(a,b,a+1,a+1,b,b+1);}
+return mesh(name,v,ix,material);
+}
+function branch(a,h,len,r){const p0=new B.Vector3(0,h,0),p1=new B.Vector3(Math.cos(a)*len,h+len*.48,Math.sin(a)*len);const d=p1.subtract(p0),o=B.MeshBuilder.CreateCylinder("branch",{height:d.length(),diameterTop:r*.35,diameterBottom:r,tessellation:5},scene);o.parent=root;o.position=p0.add(p1).scale(.5);o.rotationQuaternion=B.Quaternion.FromUnitVectors(B.Axis.Y,d.normalize());o.material=wood;}
+if(m.t==="mountain"){
+const v=[],ix=[],segments=13,rings=7,peaks=5+Math.floor(rand()*4),phase=rand()*6;
+for(let j=0;j<=rings;j++){const t=j/rings;for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2;const jag=1+.16*Math.sin(a*peaks+phase)+.09*Math.sin(a*(peaks+3)+phase*2);const radius=(.22+t*.92)*jag;const ridge=Math.max(0,Math.sin(a*peaks+phase)*.5+.5);const h=t*(3.3+ridge*1.8)+Math.sin(a*3+phase)*t*.25;v.push(Math.cos(a)*radius*2.1,h,Math.sin(a)*radius*1.8);}}
+for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+segments+1;ix.push(a,a+1,b,b,a+1,b+1);}
+const mountain=mesh("jagged mountain",v,ix,rock);mountain.position.y=0;
+const snowV=[],snowI=[];for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2,peak=3.2+Math.max(0,Math.sin(a*peaks+phase)*.5+.5)*1.8; snowV.push(Math.cos(a)*(.55+.12*Math.sin(a*peaks+phase)),peak*.78,Math.sin(a)*(.5+.1*Math.cos(a*peaks+phase)));}snowV.push(0,4.2,0);for(let i=0;i<segments;i++)snowI.push(i,i+1,segments+1);
+const cap=mesh("broken snow ridges",snowV,snowI,snow);cap.position.y=0;
+}else if(m.t==="hill"){
+organicBlob("uneven grassy hill",2.05,.9,1.8,grass,12).position.y=.45;
+}else if(m.t==="tree"){
+const height=2.6+rand()*.9;
+const trunk=B.MeshBuilder.CreateCylinder("tapered trunk",{height,diameterTop:.16,diameterBottom:.48,tessellation:7},scene);trunk.parent=root;trunk.position.y=height/2;trunk.rotation.z=(rand()-.5)*.12;trunk.material=wood;
+for(let k=0;k<5;k++){const a=k*2.4+rand()*.4;branch(a,.8+k*.28,.75+rand()*.55,.22);}
+for(let k=0;k<7;k++){const a=k*2.399+rand()*.35,rad=.65+rand()*.55,h=height*.55+rand()*1.15;const crown=organicBlob("angular leafy crown",.72+rand()*.35,.9+rand()*.35,.68+rand()*.3,k%3===0?leaf2:leaf,10);crown.position.set(Math.cos(a)*rad,h,Math.sin(a)*rad);crown.rotation.y=rand()*2;}
+}else if(m.t==="palm"){
+const height=3.3+rand()*.7,trunk=B.MeshBuilder.CreateCylinder("curved palm trunk",{height,diameterTop:.18,diameterBottom:.34,tessellation:7},scene);trunk.parent=root;trunk.position.y=height/2;trunk.rotation.z=.08;trunk.material=wood;
+for(let k=0;k<9;k++){const a=k*Math.PI*2/9,dir=new B.Vector3(Math.cos(a),.35+rand()*.22,Math.sin(a));const pts=[new B.Vector3(0,height,0),dir.scale(1.15).add(new B.Vector3(0,height+.25,0)),dir.scale(2.05).add(new B.Vector3(0,height-.35,0))];const fr=B.MeshBuilder.CreateTube("long palm frond",{path:pts,radius:.09,tessellation:5},scene);fr.parent=root;fr.material=leaf2;}
+}else if(m.t==="bush"){
+for(let k=0;k<6;k++){const a=k*Math.PI*2/6,blob=organicBlob("leafy bush cluster",.58+rand()*.22,.55+rand()*.2,.52+rand()*.18,k%2?leaf:leaf2,8);blob.position.set(Math.cos(a)*.48,.42+rand()*.28,Math.sin(a)*.48);}
+}else if(m.t==="rock"){
+const v=[],ix=[],rings=5,steps=9;for(let j=0;j<=rings;j++){const t=j/rings;for(let i=0;i<=steps;i++){const a=i/steps*Math.PI*2,w=1+.18*Math.sin(a*3+id)+.1*Math.cos(a*5+id*.2);v.push(Math.cos(a)*1.05*w*(.45+t*.55),t*(1.25+.35*Math.sin(a*4+id)),Math.sin(a)*.92*w*(.45+t*.55));}}for(let j=0;j<rings;j++)for(let i=0;i<steps;i++){const a=j*(steps+1)+i,b=a+steps+1;ix.push(a,a+1,b,a+1,b+1,b);}mesh("weathered angular boulder",v,ix,rock);
+}else if(m.t==="grass"){
+for(let k=0;k<13;k++){const a=rand()*Math.PI*2,len=.45+rand()*.65,lean=.15+rand()*.3,x0=Math.cos(a)*rand()*.45,z0=Math.sin(a)*rand()*.45;const v=[x0,0,z0,x0+lean*.35,len*.55,z0,x0+lean,len,z0+lean*.35,x0+.08,0,z0+.04];mesh("curved grass blade",v,[0,1,2,0,2,3],rand()>.5?leaf2:leaf);}
+}else if(m.t==="beach"){
+const patch=B.MeshBuilder.CreateDisc("irregular beach sand",{radius:1.6,tessellation:18},scene);patch.parent=root;patch.position.y=.03;patch.rotation.x=Math.PI/2;patch.scaling.set(1,.55,1);patch.material=sand;
+}else if(m.t==="river"){
+const path=[new B.Vector3(-1.8,.035,-.7),new B.Vector3(-1,.04,.2),new B.Vector3(-.2,.045,-.25),new B.Vector3(.65,.04,.35),new B.Vector3(1.8,.035,.7)];const tube=B.MeshBuilder.CreateTube("winding river segment",{path,radius:.23+rand()*.12,tessellation:9},scene);tube.parent=root;tube.material=water;
+}else if(m.t==="island"){
+organicBlob("rocky islet",1.5,.55,1.2,sand,12).position.y=.12;organicBlob("islet vegetation",1.08,.34,.82,grass,10).position.y=.45;
+}
+root.getChildMeshes().forEach(o=>o.isPickable=false);return root;
+}
 function redraw(){scene.meshes.filter(x=>x.metadata&&x.metadata.placed).forEach(x=>x.dispose());scene.transformNodes.filter(x=>x.name.startsWith("placed ")).forEach(x=>x.dispose());marks.forEach(m=>{let o=makeObj(m);o.getChildMeshes().forEach(c=>c.metadata={placed:true});});document.getElementById("objectCount").textContent="Объектов: "+marks.length;}
 function save(){localStorage.setItem("ostrov_island_map_v1",JSON.stringify({version:2,marks,updated:new Date().toISOString()}));toast("3D-карта сохранена ✓");}
 function toast(t){let e=document.getElementById("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800);}
