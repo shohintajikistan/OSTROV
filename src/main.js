@@ -504,17 +504,18 @@
   const wreckWood=mat("shipwreck weathered timber","#594333",.96),wreckDark=mat("shipwreck broken dark wood","#332b25",1);
   const wreckX=397,wreckZ=0,wreckY=heightAt(wreckX,wreckZ)+.25;
   const wreckRoot=new BABYLON.TransformNode("shipwreck remains on beach",scene);
+  const wreckShadowMeshes=[];
   wreckRoot.position.set(wreckX,wreckY,wreckZ);wreckRoot.rotation.y=-.35;
   const wreckHull=BABYLON.MeshBuilder.CreateBox("shipwreck broken hull",{width:5.8,height:1.1,depth:13},scene);
-  wreckHull.parent=wreckRoot;wreckHull.material=wreckWood;wreckHull.rotation.z=-.12;
+  wreckHull.parent=wreckRoot;wreckHull.material=wreckWood;wreckHull.rotation.z=-.12;wreckShadowMeshes.push(wreckHull);
   for(let i=0;i<7;i++){
     const plank=BABYLON.MeshBuilder.CreateBox("shipwreck scattered plank "+i,{width:.32+rand()*.3,height:.18,depth:3+rand()*3},scene);
-    plank.parent=wreckRoot;plank.position.set((rand()-.5)*7,-.1+(rand()-.5)*.6,(rand()-.5)*14);plank.rotation.set((rand()-.5)*.2,rand()*1.2,(rand()-.5)*.6);plank.material=i%3===0?wreckDark:wreckWood;
+    plank.parent=wreckRoot;plank.position.set((rand()-.5)*7,-.1+(rand()-.5)*.6,(rand()-.5)*14);plank.rotation.set((rand()-.5)*.2,rand()*1.2,(rand()-.5)*.6);plank.material=i%3===0?wreckDark:wreckWood;wreckShadowMeshes.push(plank);
   }
   const brokenMast=BABYLON.MeshBuilder.CreateCylinder("shipwreck fallen mast",{height:11,diameter:.35,tessellation:7},scene);
-  brokenMast.parent=wreckRoot;brokenMast.position.set(1.8,1.1,-1);brokenMast.rotation.z=1.05;brokenMast.rotation.x=.28;brokenMast.material=wreckDark;
+  brokenMast.parent=wreckRoot;brokenMast.position.set(1.8,1.1,-1);brokenMast.rotation.z=1.05;brokenMast.rotation.x=.28;brokenMast.material=wreckDark;wreckShadowMeshes.push(brokenMast);
   const survivorCrate=BABYLON.MeshBuilder.CreateBox("shipwreck washed up crate",{width:1.1,height:.9,depth:1},scene);
-  survivorCrate.position.set(wreckX-5,wreckY+.45,wreckZ+5);survivorCrate.material=wreckWood;
+  survivorCrate.position.set(wreckX-5,wreckY+.45,wreckZ+5);survivorCrate.material=wreckWood;wreckShadowMeshes.push(survivorCrate);
   // The survivor wakes beside the wreck, not in an already-built town.
   player.position.set(375,heightAt(375,0),0);
   camera.target=new BABYLON.Vector3(375,heightAt(375,0)+1.6,0);
@@ -527,7 +528,7 @@
     engine.setHardwareScalingLevel(s.scale);hemi.intensity=s.hemi;sun.intensity=s.sun;scene.fogDensity=level==="low"?.0011:.00075;
     if(shadowGenerator){shadowGenerator.dispose();shadowGenerator=null;}
     if(shadowToggle.checked&&level!=="low"){shadowGenerator=new BABYLON.ShadowGenerator(level==="high"?1024:512,sun);shadowGenerator.useBlurExponentialShadowMap=true;shadowGenerator.blurKernel=level==="high"?12:6;[torso,pelvis,head,neck,armL,armR,legL,legR,bootL,bootR].forEach(part=>shadowGenerator.addShadowCaster(part));
-      [wreck,wreckDeck].forEach(m=>{if(m)shadowGenerator.addShadowCaster(m);});
+      wreckShadowMeshes.forEach(m=>shadowGenerator.addShadowCaster(m));
       player.receiveShadows=true;}
     stats.textContent="Режим: "+({low:"Эконом",medium:"Баланс",high:"Максимум"}[level])+" · большой остров · цель 30 FPS";
   }
