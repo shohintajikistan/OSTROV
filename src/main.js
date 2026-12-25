@@ -315,11 +315,11 @@
 
   // Additional tree species: taller pines, wide-canopy deciduous trees and golden autumn trees.
   const pineMat=mat("deep pine needles","#31583b"),autumnMat=mat("golden autumn leaves","#a88a43"),leafMat=mat("fresh broadleaf canopy","#477747");
-  const pineTrunk=trunk.clone("pine trunk instances"),pineCrown=BABYLON.MeshBuilder.CreateCylinder("pine crown source",{height:8,diameterTop:.12,diameterBottom:5.2,tessellation:7},scene);
+  const pineTrunk=BABYLON.MeshBuilder.CreateCylinder("pine trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene),pineCrown=BABYLON.MeshBuilder.CreateCylinder("pine crown source",{height:8,diameterTop:.12,diameterBottom:5.2,tessellation:7},scene);
   pineTrunk.material=trunkMat;pineCrown.material=pineMat;pineTrunk.isVisible=false;pineCrown.isVisible=false;
-  const broadTrunk=trunk.clone("broadleaf trunk instances"),broadCrown=BABYLON.MeshBuilder.CreateSphere("broadleaf canopy source",{diameter:6.8,segments:6},scene);
+  const broadTrunk=BABYLON.MeshBuilder.CreateCylinder("broadleaf trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene),broadCrown=BABYLON.MeshBuilder.CreateSphere("broadleaf canopy source",{diameter:6.8,segments:6},scene);
   broadTrunk.material=trunkMat;broadCrown.material=leafMat;broadTrunk.isVisible=false;broadCrown.isVisible=false;
-  const autumnTrunk=trunk.clone("autumn trunk instances"),autumnCrown=BABYLON.MeshBuilder.CreateSphere("autumn canopy source",{diameter:7.2,segments:6},scene);
+  const autumnTrunk=BABYLON.MeshBuilder.CreateCylinder("autumn trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene),autumnCrown=BABYLON.MeshBuilder.CreateSphere("autumn canopy source",{diameter:7.2,segments:6},scene);
   autumnTrunk.material=trunkMat;autumnCrown.material=autumnMat;autumnTrunk.isVisible=false;autumnCrown.isVisible=false;
   const pineTrunks=[],pineCrowns=[],broadTrunks=[],broadCrowns=[],autumnTrunks=[],autumnCrowns=[];
   function treeSite(){
