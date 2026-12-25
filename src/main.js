@@ -12,7 +12,7 @@
   scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;scene.fogColor=new BABYLON.Color3(.62,.79,.86);scene.fogDensity=.00075;
 
   const camera=new BABYLON.ArcRotateCamera("camera",-Math.PI/2,1.12,115,new BABYLON.Vector3(0,5,0),scene);
-  camera.lowerRadiusLimit=22;camera.upperRadiusLimit=360;camera.lowerBetaLimit=.25;camera.upperBetaLimit=1.48;
+  camera.lowerRadiusLimit=22;camera.upperRadiusLimit=135;camera.lowerBetaLimit=.25;camera.upperBetaLimit=1.48;
   camera.wheelPrecision=38;camera.panningSensibility=0;camera.attachControl(canvas,true);
   camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
   const hemi=new BABYLON.HemisphericLight("skyLight",new BABYLON.Vector3(0,1,0),scene);hemi.intensity=.82;
@@ -122,6 +122,14 @@
 
   // Shared thin-instance helpers.
   const matrices=(mesh,items)=>{if(!items.length)return;const data=new Float32Array(items.length*16);items.forEach((m,i)=>m.copyToArray(data,i*16));mesh.thinInstanceSetBuffer("matrix",data,16,true);mesh.thinInstanceRefreshBoundingInfo(true);};
+  const vegetationChunks=[];let vegetationVisibilityTimer=0;
+  function chunkedInstances(source,items,prefix,chunkSize=82){
+    const groups=new Map();
+    for(const matrix of items){const p=matrix.getTranslation(),cx=Math.floor(p.x/chunkSize),cz=Math.floor(p.z/chunkSize),key=cx+":"+cz;if(!groups.has(key))groups.set(key,{cx,cz,items:[]});groups.get(key).items.push(matrix);}
+    for(const [key,g] of groups){const part=source.clone(prefix+" chunk "+key);part.isVisible=false;part.isPickable=false;matrices(part,g.items);vegetationChunks.push({mesh:part,x:(g.cx+.5)*chunkSize,z:(g.cz+.5)*chunkSize});}
+    source.dispose();
+  }
+  function updateVegetationVisibility(dt){vegetationVisibilityTimer-=dt;if(vegetationVisibilityTimer>0)return;vegetationVisibilityTimer=.25;for(const chunk of vegetationChunks)chunk.mesh.isVisible=Math.hypot(chunk.x-player.position.x,chunk.z-player.position.z)<125;}
   const compose=(x,y,z,sx,sy,sz,rot=0)=>BABYLON.Matrix.Compose(new BABYLON.Vector3(sx,sy,sz),BABYLON.Quaternion.RotationYawPitchRoll(rot,0,0),new BABYLON.Vector3(x,y,z));
   const composeTilt=(x,y,z,sx,sy,sz,yaw,pitch)=>BABYLON.Matrix.Compose(new BABYLON.Vector3(sx,sy,sz),BABYLON.Quaternion.RotationYawPitchRoll(yaw,pitch,0),new BABYLON.Vector3(x,y,z));
   function sharedBox(name,w,h,d,material){const m=BABYLON.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.material=material;m.position.y=-1000;m.isVisible=false;m.isPickable=false;return m;}
@@ -174,7 +182,7 @@
     crownM.push(compose(x,y+5*s,z,s,s,s,rot));
     crown2M.push(compose(x+.4*s,y+6*s,z,s*.7,s*.7,s*.7,rot+.4));
   }
-  matrices(trunk,trunkM);matrices(crown,crownM);matrices(crown2,crown2M);trunk.isVisible=true;crown.isVisible=true;crown2.isVisible=true;
+  chunkedInstances(trunk,trunkM,"tree trunk");chunkedInstances(crown,crownM,"tree crown");chunkedInstances(crown2,crown2M,"tree crown highlight");
 
   // Additional tree species: taller pines, wide-canopy deciduous trees and golden autumn trees.
   const pineMat=mat("deep pine needles","#31583b"),autumnMat=mat("golden autumn leaves","#a88a43"),leafMat=mat("fresh broadleaf canopy","#477747");
@@ -209,8 +217,9 @@
       autumnCrowns.push(compose(x,y+6.0*s,z,s*1.3,s*1.12,s*1.3,rot));
     }
   }
-  matrices(pineTrunk,pineTrunks);matrices(pineCrown,pineCrowns);matrices(broadTrunk,broadTrunks);matrices(broadCrown,broadCrowns);matrices(autumnTrunk,autumnTrunks);matrices(autumnCrown,autumnCrowns);
-  [pineTrunk,pineCrown,broadTrunk,broadCrown,autumnTrunk,autumnCrown].forEach(mesh=>mesh.isVisible=true);
+  chunkedInstances(pineTrunk,pineTrunks,"pine trunk");chunkedInstances(pineCrown,pineCrowns,"pine crown");
+  chunkedInstances(broadTrunk,broadTrunks,"broadleaf trunk");chunkedInstances(broadCrown,broadCrowns,"broadleaf crown");
+  chunkedInstances(autumnTrunk,autumnTrunks,"autumn trunk");chunkedInstances(autumnCrown,autumnCrowns,"autumn crown");
 
   // Tropical and African landmark trees. All foliage and trunks use thin instances.
   const palmBark=mat("palm fibrous bark","#76513a",.96);
@@ -296,11 +305,10 @@
     baobabTrunkM.push(compose(x,y+h*.5,z,5.2*s,h,5.2*s,rand()*Math.PI*2));
     baobabCrownM.push(compose(x,y+h*1.12,z,5.5*s,3.8*s,5.5*s,rand()*Math.PI*2));
   }
-  matrices(palmTrunk,palmTrunkM);matrices(palmLeafGeo,palmLeafM);
-  matrices(bananaStem,bananaStemM);matrices(bananaLeafGeo,bananaLeafM);
-  matrices(acaciaTrunk,acaciaTrunkM);matrices(acaciaCrown,acaciaCrownM);
-  matrices(baobabTrunk,baobabTrunkM);matrices(baobabCrown,baobabCrownM);
-  [palmTrunk,palmLeafGeo,bananaStem,bananaLeafGeo,acaciaTrunk,acaciaCrown,baobabTrunk,baobabCrown].forEach(mesh=>mesh.isVisible=true);
+  chunkedInstances(palmTrunk,palmTrunkM,"palm tree trunk");chunkedInstances(palmLeafGeo,palmLeafM,"palm leaf");
+  chunkedInstances(bananaStem,bananaStemM,"banana tree stem");chunkedInstances(bananaLeafGeo,bananaLeafM,"banana leaf");
+  chunkedInstances(acaciaTrunk,acaciaTrunkM,"african acacia trunk");chunkedInstances(acaciaCrown,acaciaCrownM,"african acacia crown");
+  chunkedInstances(baobabTrunk,baobabTrunkM,"african baobab trunk");chunkedInstances(baobabCrown,baobabCrownM,"african baobab crown");
 
   // Rocky outcrops, shoreline stones and scattered cliff debris add scale to the landscape.
   const boulderSource=BABYLON.MeshBuilder.CreateIcoSphere("boulder source",{radius:1,subdivisions:1},scene);
@@ -322,7 +330,7 @@
   // so the player can enter the world before vegetation generation finishes.
   const grassBladeMat=mat("sunlit meadow grass","#789653",.96),grassBladeMat2=mat("deep grass blades","#4f713d",.98);
   function makeBlade(name,material){
-    const mesh=new BABYLON.Mesh(name,scene),p=[-.075,0,0,.075,0,0,-.035,.52,0,.035,.52,0,0,.82,.025],ix=[0,2,1,1,2,3,2,4,3];
+    const mesh=new BABYLON.Mesh(name,scene),p=[-.095,0,0,.095,0,0,-.045,.58,0,.045,.58,0,0,.92,.025],ix=[0,2,1,1,2,3,2,4,3];
     const vd=new BABYLON.VertexData();vd.positions=p;vd.indices=ix;vd.normals=[];BABYLON.VertexData.ComputeNormals(p,ix,vd.normals);vd.applyToMesh(mesh,true);
     mesh.material=material;mesh.isVisible=false;mesh.isPickable=false;return mesh;
   }
@@ -362,7 +370,7 @@
   }
   function updateGrassVisibility(dt){
     grassVisibilityTimer-=dt;if(grassVisibilityTimer>0)return;grassVisibilityTimer=.35;
-    for(const chunk of grassChunkMeshes)chunk.mesh.isVisible=Math.hypot(chunk.x-player.position.x,chunk.z-player.position.z)<205;
+    for(const chunk of grassChunkMeshes)chunk.mesh.isVisible=Math.hypot(chunk.x-player.position.x,chunk.z-player.position.z)<125;
   }
 
   // PLAYER: grounded human character with separate body parts and a simple walk cycle.
@@ -474,7 +482,7 @@
     if(jumpHeight>0||jumpVelocity>0){jumpHeight+=jumpVelocity*dt;jumpVelocity-=18*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;}}
     player.position.y=groundY+jumpHeight;
     const nearShovel=nearestShovel();if(!hasShovel&&nearShovel&&Math.hypot(nearShovel.x-player.position.x,nearShovel.z-player.position.z)<5){nearShovel.taken=true;nearShovel.root.setEnabled(false);hasShovel=true;showStatus("Лопата найдена автоматически! Теперь открой задания и копай.");}
-    updateGrassVisibility(dt);
+    updateGrassVisibility(dt);updateVegetationVisibility(dt);
     const walkPhase=performance.now()*.009,step=walking?Math.sin(walkPhase)*.48:0;
     legL.rotation.x=step;legR.rotation.x=-step;armL.rotation.x=-step*.72;armR.rotation.x=step*.72;
     torso.position.y=1.18+(walking?Math.abs(Math.sin(walkPhase*2))*.035:0);
