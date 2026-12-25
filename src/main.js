@@ -201,6 +201,96 @@
   matrices(pineTrunk,pineTrunks);matrices(pineCrown,pineCrowns);matrices(broadTrunk,broadTrunks);matrices(broadCrown,broadCrowns);matrices(autumnTrunk,autumnTrunks);matrices(autumnCrown,autumnCrowns);
   [pineTrunk,pineCrown,broadTrunk,broadCrown,autumnTrunk,autumnCrown].forEach(mesh=>mesh.isVisible=true);
 
+  // Tropical and African landmark trees. All foliage and trunks use thin instances.
+  const palmBark=mat("palm fibrous bark","#76513a",.96);
+  const palmLeaf=mat("palm deep green fronds","#286344",.86);
+  const palmLeafLight=mat("palm sunlit fronds","#54834a",.84);
+  const bananaLeaf=mat("banana glossy leaves","#397b38",.72);
+  const bananaLeafLight=mat("banana fresh leaf green","#6b9b45",.7);
+  const acaciaLeaf=mat("African acacia canopy","#47713b",.92);
+  const baobabBark=mat("baobab pale rough bark","#927b61",1);
+  const baobabLeaf=mat("baobab sparse leaves","#567b42",.9);
+
+  const palmTrunk=BABYLON.MeshBuilder.CreateCylinder("palm tree trunk source",{height:1,diameterTop:.42,diameterBottom:.78,tessellation:9},scene);
+  palmTrunk.material=palmBark;palmTrunk.isVisible=false;
+  const palmFrond=BABYLON.MeshBuilder.CreatePlane("palm frond source",{width:1,height:1,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+  palmFrond.material=palmLeaf;palmFrond.isVisible=false;
+  const bananaStem=BABYLON.MeshBuilder.CreateCylinder("banana tree trunk source",{height:1,diameterTop:.62,diameterBottom:.9,tessellation:8},scene);
+  bananaStem.material=mat("banana pseudostem","#9c9b58",.9);bananaStem.isVisible=false;
+  const bananaBlade=BABYLON.MeshBuilder.CreatePlane("banana leaf source",{width:1,height:1,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+  bananaBlade.material=bananaLeaf;bananaBlade.isVisible=false;
+  const acaciaTrunk=BABYLON.MeshBuilder.CreateCylinder("african acacia trunk source",{height:1,diameterTop:.42,diameterBottom:.95,tessellation:8},scene);
+  acaciaTrunk.material=trunkMat;acaciaTrunk.isVisible=false;
+  const acaciaCrown=BABYLON.MeshBuilder.CreateSphere("african acacia canopy source",{diameter:1,segments:7},scene);
+  acaciaCrown.material=acaciaLeaf;acaciaCrown.isVisible=false;roughenCanopy(acaciaCrown,1.5,5.6);
+  const baobabTrunk=BABYLON.MeshBuilder.CreateCylinder("african baobab trunk source",{height:1,diameterTop:.72,diameterBottom:1.15,tessellation:10},scene);
+  baobabTrunk.material=baobabBark;baobabTrunk.isVisible=false;
+  const baobabCrown=BABYLON.MeshBuilder.CreateSphere("african baobab crown source",{diameter:1,segments:6},scene);
+  baobabCrown.material=baobabLeaf;baobabCrown.isVisible=false;roughenCanopy(baobabCrown,1.25,7.1);
+
+  // Custom curved leaf geometry: narrow at the stem, wider in the middle, pointed at the tip.
+  function makeLongLeaf(name,material){
+    const mesh=new BABYLON.Mesh(name,scene),p=[],idx=[],steps=9;
+    for(let i=0;i<=steps;i++){
+      const t=i/steps,w=Math.sin(Math.PI*t)*.18+.008;
+      const bend=Math.sin(t*Math.PI)*.12;
+      p.push(-w,bend+t*.5,0,w,bend+t*.5,0);
+      if(i<steps){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
+    }
+    const vd=new BABYLON.VertexData();vd.positions=p;vd.indices=idx;vd.normals=[];
+    BABYLON.VertexData.ComputeNormals(p,idx,vd.normals);vd.applyToMesh(mesh,true);
+    mesh.material=material;mesh.isVisible=false;mesh.isPickable=false;return mesh;
+  }
+  const palmLeafGeo=makeLongLeaf("palm leaf blade geometry",palmLeaf);
+  const bananaLeafGeo=makeLongLeaf("banana leaf blade geometry",bananaLeaf);
+  const palmTrunkM=[],palmLeafM=[],bananaStemM=[],bananaLeafM=[],acaciaTrunkM=[],acaciaCrownM=[],baobabTrunkM=[],baobabCrownM=[];
+  function tropicalSite(){
+    for(let attempt=0;attempt<45;attempt++){
+      const x=(rand()-.5)*820,z=(rand()-.5)*680;
+      const r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
+      if(r<.52||r>.94||riverDistance(x,z)<14)continue;
+      const y=heightAt(x,z);if(y<1||y>45)return null;
+      return [x,z,y];
+    }return null;
+  }
+  for(let i=0;i<92;i++){
+    const site=tropicalSite();if(!site)continue;
+    const [x,z,y]=site,s=.85+rand()*.65,h=17+rand()*8,lean=(rand()-.5)*.14;
+    palmTrunkM.push(composeTilt(x,y+h*.5,z,.72*s,h,.72*s,rand()*Math.PI*2,lean));
+    const yaw=rand()*Math.PI*2;
+    for(let f=0;f<8;f++){
+      const a=yaw+f*Math.PI/4,tilt=.55+rand()*.28;
+      palmLeafM.push(composeTilt(x+Math.cos(a)*2.2*s,y+h*.91,z+Math.sin(a)*2.2*s,3.1*s,7.4*s,.22*s,a,tilt));
+    }
+  }
+  for(let i=0;i<76;i++){
+    const site=tropicalSite();if(!site)continue;
+    const [x,z,y]=site,s=.85+rand()*.65,h=5.5+rand()*2.8;
+    bananaStemM.push(compose(x,y+h*.5,z,.9*s,h,.9*s,rand()*Math.PI*2));
+    const yaw=rand()*Math.PI*2;
+    for(let f=0;f<7;f++){
+      const a=yaw+f*Math.PI*2/7;
+      bananaLeafM.push(composeTilt(x+Math.cos(a)*1.1*s,y+h*.86,z+Math.sin(a)*1.1*s,2.3*s,5.2*s,.18*s,a,.28+rand()*.35));
+    }
+  }
+  for(let i=0;i<48;i++){
+    const site=tropicalSite();if(!site)continue;
+    const [x,z,y]=site,s=1+rand()*.55,h=16+rand()*9;
+    acaciaTrunkM.push(compose(x,y+h*.5,z,.8*s,h,.8*s,rand()*Math.PI*2));
+    acaciaCrownM.push(compose(x,y+h*.94,z,9.5*s,3.2*s,8*s,rand()*Math.PI*2));
+  }
+  for(let i=0;i<24;i++){
+    const site=tropicalSite();if(!site)continue;
+    const [x,z,y]=site,s=1+rand()*.55,h=13+rand()*8;
+    baobabTrunkM.push(compose(x,y+h*.5,z,5.2*s,h,5.2*s,rand()*Math.PI*2));
+    baobabCrownM.push(compose(x,y+h*1.12,z,5.5*s,3.8*s,5.5*s,rand()*Math.PI*2));
+  }
+  matrices(palmTrunk,palmTrunkM);matrices(palmLeafGeo,palmLeafM);
+  matrices(bananaStem,bananaStemM);matrices(bananaLeafGeo,bananaLeafM);
+  matrices(acaciaTrunk,acaciaTrunkM);matrices(acaciaCrown,acaciaCrownM);
+  matrices(baobabTrunk,baobabTrunkM);matrices(baobabCrown,baobabCrownM);
+  [palmTrunk,palmLeafGeo,bananaStem,bananaLeafGeo,acaciaTrunk,acaciaCrown,baobabTrunk,baobabCrown].forEach(mesh=>mesh.isVisible=true);
+
   // Rocky outcrops, shoreline stones and scattered cliff debris add scale to the landscape.
   const boulderSource=BABYLON.MeshBuilder.CreateIcoSphere("boulder source",{radius:1,subdivisions:1},scene);
   boulderSource.material=stoneA;boulderSource.isVisible=false;boulderSource.isPickable=false;
@@ -381,7 +471,7 @@
 
   // WILDERNESS STORY: the explorer survived a shipwreck and starts with nothing.
   // Hide all old civilization and built infrastructure; keep terrain, vegetation, rocks, water and survival items.
-  const wildernessKeep=/^(OSTROV island terrain|ocean|coastal sand|winding river|tree |tree trunk source|tree crown source|tree crown highlight source|pine |pine trunk source|pine crown source|broadleaf |broadleaf trunk source|broadleaf canopy source|autumn |autumn trunk source|autumn canopy source|fruit tree |fruit tree trunk source|fruit tree canopy source|boulder |warm boulder source|grass blade|grass chunk|hidden shovel|shovel handle|shovel blade|distant resource island|distant island raised ground|remote resource |explorer )/i;
+  const wildernessKeep=/^(OSTROV island terrain|ocean|coastal sand|winding river|tree |tree trunk source|tree crown source|tree crown highlight source|pine |pine trunk source|pine crown source|broadleaf |broadleaf trunk source|broadleaf canopy source|autumn |autumn trunk source|autumn canopy source|palm tree |palm leaf |banana tree |banana leaf |african acacia |african baobab |fruit tree |fruit tree trunk source|fruit tree canopy source|boulder |warm boulder source|grass blade|grass chunk|hidden shovel|shovel handle|shovel blade|distant resource island|distant island raised ground|remote resource |explorer )/i;
   for(const mesh of scene.meshes){
     if(!wildernessKeep.test(mesh.name))mesh.setEnabled(false);
   }
