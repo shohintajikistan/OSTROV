@@ -627,6 +627,32 @@
     water.albedoColor.set(.045+.015*Math.sin(t*.3),.28+.025*Math.sin(t*.25),.34+.025*Math.sin(t*.2));
   });
 
+  // WILDERNESS STORY: the explorer survived a shipwreck and starts with nothing.
+  // Hide all old civilization and built infrastructure; keep terrain, vegetation, rocks, water and survival items.
+  const wildernessKeep=/^(OSTROV island terrain|ocean|coastal sand|winding river|tree |tree trunk source|tree crown source|tree crown highlight source|pine |pine trunk source|pine crown source|broadleaf |broadleaf trunk source|broadleaf canopy source|autumn |autumn trunk source|autumn canopy source|fruit tree |fruit tree trunk source|fruit tree canopy source|boulder |warm boulder source|grass blade|grass chunk|hidden shovel|shovel handle|shovel blade|distant resource island|distant island raised ground|remote resource )/i;
+  for(const mesh of scene.meshes){
+    if(!wildernessKeep.test(mesh.name))mesh.setEnabled(false);
+  }
+  // A broken wooden ship on the beach marks the beginning of the survival story.
+  const wreckWood=mat("shipwreck weathered timber","#594333",.96),wreckDark=mat("shipwreck broken dark wood","#332b25",1);
+  const wreckX=397,wreckZ=0,wreckY=heightAt(wreckX,wreckZ)+.25;
+  const wreckRoot=new BABYLON.TransformNode("shipwreck remains on beach",scene);
+  wreckRoot.position.set(wreckX,wreckY,wreckZ);wreckRoot.rotation.y=-.35;
+  const wreckHull=BABYLON.MeshBuilder.CreateBox("shipwreck broken hull",{width:5.8,height:1.1,depth:13},scene);
+  wreckHull.parent=wreckRoot;wreckHull.material=wreckWood;wreckHull.rotation.z=-.12;
+  for(let i=0;i<7;i++){
+    const plank=BABYLON.MeshBuilder.CreateBox("shipwreck scattered plank "+i,{width:.32+rand()*.3,height:.18,depth:3+rand()*3},scene);
+    plank.parent=wreckRoot;plank.position.set((rand()-.5)*7,-.1+(rand()-.5)*.6,(rand()-.5)*14);plank.rotation.set((rand()-.5)*.2,rand()*1.2,(rand()-.5)*.6);plank.material=i%3===0?wreckDark:wreckWood;
+  }
+  const brokenMast=BABYLON.MeshBuilder.CreateCylinder("shipwreck fallen mast",{height:11,diameter:.35,tessellation:7},scene);
+  brokenMast.parent=wreckRoot;brokenMast.position.set(1.8,1.1,-1);brokenMast.rotation.z=1.05;brokenMast.rotation.x=.28;brokenMast.material=wreckDark;
+  const survivorCrate=BABYLON.MeshBuilder.CreateBox("shipwreck washed up crate",{width:1.1,height:.9,depth:1},scene);
+  survivorCrate.position.set(wreckX-5,wreckY+.45,wreckZ+5);survivorCrate.material=wreckWood;
+  // The survivor wakes beside the wreck, not in an already-built town.
+  player.position.set(375,heightAt(375,0),0);
+  camera.target=new BABYLON.Vector3(375,heightAt(375,0)+1.6,0);
+  camera.radius=80;
+
   const quality=document.getElementById("quality"),shadowToggle=document.getElementById("shadows"),stats=document.getElementById("stats");
   let shadowGenerator=null;
   function applyQuality(level){
