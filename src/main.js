@@ -20,7 +20,7 @@
 
   const mat=(name,color,rough=1)=>{const m=new BABYLON.PBRMaterial(name,scene);m.albedoColor=BABYLON.Color3.FromHexString(color);m.roughness=rough;m.metallic=0;return m;};
   const sand=mat("pale beaches","#d8c18d"),rock=mat("mountain stone","#777d79"),roadMat=mat("asphalt roads","#343b3d"),roadLine=mat("road markings","#d7d2b8");
-  const water=mat("deep sea","#167f9b",.22);water.alpha=.94;water.backFaceCulling=false;
+  const water=mat("bright turquoise sea","#25c6ca",.18);water.alpha=1;water.backFaceCulling=false;
   const grass=mat("grass","#66834a"),forest=mat("forest green","#285c39"),trunkMat=mat("tree bark","#68472e");
   const houseA=mat("house plaster","#c9b99a"),houseB=mat("house cream","#d7d0b9"),houseC=mat("house faded blue","#899b9c"),roof=mat("terracotta roof","#8c5140"),roof2=mat("dark roof","#596267"),concrete=mat("concrete","#858783"),metal=mat("hangar metal","#64747a");
 
@@ -59,11 +59,11 @@
   detailMaterial(metal,"#64747a","metal",.12);
 
   // Animated water surface detail: fine moving wave normals and subtle color bands.
-  const waterMap=surfaceMap("ocean moving wave texture","#167f9b","plaster");
+  const waterMap=surfaceMap("ocean moving wave texture","#25c6ca","plaster");
   water.albedoTexture=waterMap;
   water.bumpTexture=waterMap;
-  water.bumpTexture.level=.32;
-  water.roughness=.16;
+  water.bumpTexture.level=.22;
+  water.roughness=.2;
   water.metallic=.08;
   water.usePhysicalLightFalloff=true;
   water.environmentIntensity=.75;
@@ -105,9 +105,20 @@
   vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.uvs=uvs;vd.normals=[];vd.applyToMesh(terrain,true);
   BABYLON.VertexData.ComputeNormals(positions,indices,vd.normals);terrain.updateVerticesData(BABYLON.VertexBuffer.NormalKind,vd.normals);
   const terrainMat=new BABYLON.PBRMaterial("island terrain material",scene);terrainMat.albedoColor=new BABYLON.Color3(1,1,1);terrainMat.roughness=1;terrainMat.vertexColor=true;terrain.material=terrainMat;terrain.isPickable=false;
-  const sea=BABYLON.MeshBuilder.CreateGround("ocean",{width:2400,height:2400,subdivisions:1},scene);sea.position.y=-6;sea.material=water;sea.isPickable=false;
+  const sea=BABYLON.MeshBuilder.CreateGround("ocean",{width:2400,height:2400,subdivisions:1},scene);sea.position.y=1.55;sea.material=water;sea.isPickable=false;
   // Sandy shoreline belt, kept as a simple low-cost ring.
   const beach=BABYLON.MeshBuilder.CreateDisc("coastal sand",{radius:1,tessellation:180},scene);beach.rotation.x=Math.PI/2;beach.scaling.set(442,360,1);beach.position.y=2.2;beach.material=sand;beach.isPickable=false;
+  // Broken white surf follows the irregular island shoreline.
+  const foamMat=mat("white coastal sea foam","#f4ffff",.32);
+  foamMat.emissiveColor=new BABYLON.Color3(.16,.2,.2);
+  const foamPath=[];
+  for(let i=0;i<=240;i++){
+    const a=i/240*Math.PI*2,r=coastRadius(a)*1.012;
+    foamPath.push(new BABYLON.Vector3(Math.cos(a)*430*r,1.88,Math.sin(a)*350*r));
+  }
+  const shorelineFoam=BABYLON.MeshBuilder.CreateTube("white foamy shoreline",{path:foamPath,radius:1.05,tessellation:5,cap:BABYLON.Mesh.CAP_ALL},scene);
+  shorelineFoam.material=foamMat;shorelineFoam.isPickable=false;
+
 
   // Shared thin-instance helpers.
   const matrices=(mesh,items)=>{if(!items.length)return;const data=new Float32Array(items.length*16);items.forEach((m,i)=>m.copyToArray(data,i*16));mesh.thinInstanceSetBuffer("matrix",data,16,true);mesh.thinInstanceRefreshBoundingInfo(true);};
@@ -316,9 +327,9 @@
     mesh.material=material;mesh.isVisible=false;mesh.isPickable=false;return mesh;
   }
   const grassBladeA=makeBlade("grass blade source A",grassBladeMat),grassBladeB=makeBlade("grass blade source B",grassBladeMat2);
-  const GRASS_COLS=10,GRASS_ROWS=8,GRASS_TOTAL=300000,grassChunks=Array.from({length:GRASS_COLS*GRASS_ROWS},()=>[[],[]]);
+  const GRASS_COLS=10,GRASS_ROWS=8,GRASS_TOTAL=60000,grassChunks=Array.from({length:GRASS_COLS*GRASS_ROWS},()=>[[],[]]);
   let grassPlaced=0,grassAttempts=0;
-  while(grassPlaced<GRASS_TOTAL&&grassAttempts<GRASS_TOTAL*8){
+  while(grassPlaced<GRASS_TOTAL&&grassAttempts<GRASS_TOTAL*4){
     grassAttempts++;
     const x=-410+rand()*820,z=-340+rand()*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
     if(r>.90||r<.34||riverDistance(x,z)<13)continue;
@@ -465,7 +476,7 @@
     camera.target=BABYLON.Vector3.Lerp(camera.target,followTarget,Math.min(1,dt*4));
     const taskText=document.getElementById("questProgress");if(taskText)taskText.textContent="Лопата: "+(hasShovel?"есть":"найди на острове")+" · Доски: "+woodCount+" · Камень: "+stoneCount+" · Железо: "+ironCount+" · "+(boating?"В лодке":"На суше");
     const t=performance.now()*.001;if(document.getElementById("wind").checked){crown.rotation.z=Math.sin(t*.7)*.012;crown2.rotation.z=Math.sin(t*.7+.4)*.016;}
-    water.albedoColor.set(.045+.015*Math.sin(t*.3),.28+.025*Math.sin(t*.25),.34+.025*Math.sin(t*.2));
+    water.albedoColor.set(.055+.018*Math.sin(t*.3),.48+.045*Math.sin(t*.25),.54+.045*Math.sin(t*.2));
     waterMap.uOffset=(t*.012)%1;waterMap.vOffset=(t*.006)%1;
   });
 
