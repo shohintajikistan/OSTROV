@@ -58,6 +58,17 @@
   detailMaterial(roof2,"#596267","roof",.18);
   detailMaterial(metal,"#64747a","metal",.12);
 
+  // Animated water surface detail: fine moving wave normals and subtle color bands.
+  const waterMap=surfaceMap("ocean moving wave texture","#167f9b","plaster");
+  water.albedoTexture=waterMap;
+  water.bumpTexture=waterMap;
+  water.bumpTexture.level=.32;
+  water.roughness=.16;
+  water.metallic=.08;
+  water.usePhysicalLightFalloff=true;
+  water.environmentIntensity=.75;
+  waterMap.uScale=5;waterMap.vScale=5;
+
   // Large irregular island. The terrain is one mesh to keep draw calls low.
   const WORLD=920,HALF=WORLD/2;
   function coastRadius(a){return 1+.055*Math.sin(a*3+.6)+.035*Math.cos(a*5-1.2)+.018*Math.sin(a*9);}
@@ -125,6 +136,23 @@
   const trunk=BABYLON.MeshBuilder.CreateCylinder("tree trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene);trunk.material=trunkMat;trunk.isVisible=false;
   const crown=BABYLON.MeshBuilder.CreateSphere("tree crown source",{diameter:5,segments:5},scene);crown.material=forest;crown.isVisible=false;
   const crown2=BABYLON.MeshBuilder.CreateSphere("tree crown highlight source",{diameter:3.2,segments:5},scene);crown2.material=grass;crown2.isVisible=false;
+
+  // Break the perfect ball silhouette: deform foliage into uneven, wind-shaped crowns.
+  function roughenCanopy(mesh,amount,seedOffset){
+    const p=mesh.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+    if(!p)return;
+    for(let i=0;i<p.length;i+=3){
+      const x=p[i],y=p[i+1],z=p[i+2],a=Math.atan2(z,x);
+      const wave=Math.sin(a*3+seedOffset)*.10+Math.cos(a*5-seedOffset)*.07+
+        Math.sin(y*4+a*2+seedOffset)*.055;
+      const factor=1+wave*amount;
+      p[i]=x*factor;p[i+1]=y*(1+Math.sin(a*4+seedOffset)*.045*amount);p[i+2]=z*factor;
+    }
+    mesh.updateVerticesData(BABYLON.VertexBuffer.PositionKind,p);
+    const idx=mesh.getIndices(),normals=[];BABYLON.VertexData.ComputeNormals(p,idx,normals);
+    mesh.updateVerticesData(BABYLON.VertexBuffer.NormalKind,normals);
+  }
+  roughenCanopy(crown,.95,.7);roughenCanopy(crown2,1.2,2.1);
   const trunkM=[],crownM=[],crown2M=[];
   for(let i=0;i<1550;i++){
     const x=(rand()-.5)*820,z=(rand()-.5)*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
@@ -141,10 +169,13 @@
   const pineMat=mat("deep pine needles","#31583b"),autumnMat=mat("golden autumn leaves","#a88a43"),leafMat=mat("fresh broadleaf canopy","#477747");
   const pineTrunk=BABYLON.MeshBuilder.CreateCylinder("pine trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene),pineCrown=BABYLON.MeshBuilder.CreateCylinder("pine crown source",{height:8,diameterTop:.12,diameterBottom:5.2,tessellation:7},scene);
   pineTrunk.material=trunkMat;pineCrown.material=pineMat;pineTrunk.isVisible=false;pineCrown.isVisible=false;
+  roughenCanopy(pineCrown,.35,1.4);
   const broadTrunk=BABYLON.MeshBuilder.CreateCylinder("broadleaf trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene),broadCrown=BABYLON.MeshBuilder.CreateSphere("broadleaf canopy source",{diameter:6.8,segments:6},scene);
   broadTrunk.material=trunkMat;broadCrown.material=leafMat;broadTrunk.isVisible=false;broadCrown.isVisible=false;
+  roughenCanopy(broadCrown,1.25,2.8);
   const autumnTrunk=BABYLON.MeshBuilder.CreateCylinder("autumn trunk source",{height:5,diameterTop:.25,diameterBottom:.55,tessellation:6},scene),autumnCrown=BABYLON.MeshBuilder.CreateSphere("autumn canopy source",{diameter:7.2,segments:6},scene);
   autumnTrunk.material=trunkMat;autumnCrown.material=autumnMat;autumnTrunk.isVisible=false;autumnCrown.isVisible=false;
+  roughenCanopy(autumnCrown,1.3,4.2);
   const pineTrunks=[],pineCrowns=[],broadTrunks=[],broadCrowns=[],autumnTrunks=[],autumnCrowns=[];
   function treeSite(){
     for(let attempt=0;attempt<40;attempt++){
@@ -345,6 +376,7 @@
     const taskText=document.getElementById("questProgress");if(taskText)taskText.textContent="Лопата: "+(hasShovel?"есть":"найди на острове")+" · Доски: "+woodCount+" · Камень: "+stoneCount+" · Железо: "+ironCount+" · "+(boating?"В лодке":"На суше");
     const t=performance.now()*.001;if(document.getElementById("wind").checked){crown.rotation.z=Math.sin(t*.7)*.012;crown2.rotation.z=Math.sin(t*.7+.4)*.016;}
     water.albedoColor.set(.045+.015*Math.sin(t*.3),.28+.025*Math.sin(t*.25),.34+.025*Math.sin(t*.2));
+    waterMap.uOffset=(t*.012)%1;waterMap.vOffset=(t*.006)%1;
   });
 
   // WILDERNESS STORY: the explorer survived a shipwreck and starts with nothing.
