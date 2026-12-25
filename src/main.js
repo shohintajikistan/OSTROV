@@ -313,6 +313,39 @@
   }
   matrices(trunk,trunkM);matrices(crown,crownM);matrices(crown2,crown2M);trunk.isVisible=true;crown.isVisible=true;crown2.isVisible=true;
 
+  // Additional tree species: taller pines, wide-canopy deciduous trees and golden autumn trees.
+  const pineMat=mat("deep pine needles","#31583b"),autumnMat=mat("golden autumn leaves","#a88a43"),leafMat=mat("fresh broadleaf canopy","#477747");
+  const pineTrunk=trunk.clone("pine trunk instances"),pineCrown=BABYLON.MeshBuilder.CreateCylinder("pine crown source",{height:8,diameterTop:.12,diameterBottom:5.2,tessellation:7},scene);
+  pineTrunk.material=trunkMat;pineCrown.material=pineMat;pineTrunk.isVisible=false;pineCrown.isVisible=false;
+  const broadTrunk=trunk.clone("broadleaf trunk instances"),broadCrown=BABYLON.MeshBuilder.CreateSphere("broadleaf canopy source",{diameter:6.8,segments:6},scene);
+  broadTrunk.material=trunkMat;broadCrown.material=leafMat;broadTrunk.isVisible=false;broadCrown.isVisible=false;
+  const autumnTrunk=trunk.clone("autumn trunk instances"),autumnCrown=BABYLON.MeshBuilder.CreateSphere("autumn canopy source",{diameter:7.2,segments:6},scene);
+  autumnTrunk.material=trunkMat;autumnCrown.material=autumnMat;autumnTrunk.isVisible=false;autumnCrown.isVisible=false;
+  const pineTrunks=[],pineCrowns=[],broadTrunks=[],broadCrowns=[],autumnTrunks=[],autumnCrowns=[];
+  function treeSite(){
+    for(let attempt=0;attempt<40;attempt++){
+      const x=(rand()-.5)*820,z=(rand()-.5)*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
+      if(r<.48||r>.88||(x>38&&x<245&&z>-150&&z<35)||(x<-300&&z<-165)||riverDistance(x,z)<16)continue;
+      const y=heightAt(x,z);if(y<3||y>55)continue;
+      let roadNear=false;for(let q=0;q<mainRoad.length-1;q++)if(segmentDistance(x,z,mainRoad[q],mainRoad[q+1])<14){roadNear=true;break;}
+      if(!roadNear)return [x,z,y];
+    }return null;
+  }
+  for(let i=0;i<520;i++){
+    const site=treeSite();if(!site)continue;const [x,z,y]=site,s=1.05+rand()*.8,rot=rand()*Math.PI*2;
+    if(i%3===0){
+      pineTrunks.push(compose(x,y+2.8*s,z,s*.72,s*1.15,s*.72,rot));
+      pineCrowns.push(compose(x,y+6.8*s,z,s,s,s,rot));
+    }else if(i%3===1){
+      broadTrunks.push(compose(x,y+2.8*s,z,s*.75,s*1.15,s*.75,rot));
+      broadCrowns.push(compose(x,y+6.0*s,z,s*1.25,s*1.1,s*1.25,rot));
+    }else{
+      autumnTrunks.push(compose(x,y+2.8*s,z,s*.75,s*1.15,s*.75,rot));
+      autumnCrowns.push(compose(x,y+6.0*s,z,s*1.3,s*1.12,s*1.3,rot));
+    }
+  }
+  matrices(pineTrunk,pineTrunks);matrices(pineCrown,pineCrowns);matrices(broadTrunk,broadTrunks);matrices(broadCrown,broadCrowns);matrices(autumnTrunk,autumnTrunks);matrices(autumnCrown,autumnCrowns);
+  [pineTrunk,pineCrown,broadTrunk,broadCrown,autumnTrunk,autumnCrown].forEach(mesh=>mesh.isVisible=true);
 
   // EXTRA WORLD DETAIL PASS: street furniture, parked vehicles, gardens, fences and natural rock formations.
   // Repeated props use thin instances so the richer scene stays practical on Android.
@@ -465,7 +498,7 @@
     const bucket=grassChunks[row*GRASS_COLS+col],scale=.55+rand()*.9,yaw=rand()*Math.PI*2;
     for(let blade=0;blade<3;blade++){
       const a=yaw+blade*Math.PI/3,px=x+(rand()-.5)*.22,pz=z+(rand()-.5)*.22;
-      bucket[blade===1?1:0].push(composeTilt(px,y+.18,pz,scale,scale,scale,a,(rand()-.5)*.18));
+      bucket[blade===1?1:0].push(composeTilt(px,y+.42,pz,scale,scale,scale,a,(rand()-.5)*.18));
     }
     grassPlaced+=3;
   }
@@ -545,9 +578,9 @@
   document.getElementById("boatButton").addEventListener("click",()=>{
     if(woodCount<8){showStatus("Для лодки нужно 8 досок. Ищи их копая землю.");return;}
     const x=player.position.x,z=player.position.z,r=Math.sqrt((x/430)**2+(z/350)**2);
-    if(r<.76){showStatus("Подойди к берегу, чтобы построить лодку.");return;}
+    if(r<.88){showStatus("Подойди ближе к самому берегу, чтобы построить лодку.");return;}
     woodCount-=8;
-    const outward=Math.atan2(z,x),bx=x+Math.cos(outward)*12,bz=z+Math.sin(outward)*12;
+    const outward=Math.atan2(z,x),bx=x+Math.cos(outward)*55,bz=z+Math.sin(outward)*55;
     const boatMat=mat("handmade wooden boat","#765039",.72),boatTrim=mat("boat inner boards","#b28a5e",.82);
     const boat=BABYLON.MeshBuilder.CreateBox("built wooden boat hull",{width:3.2,height:.7,depth:7.4},scene);
     boat.position.set(bx,-4.9,bz);boat.rotation.y=-outward;boat.material=boatMat;
