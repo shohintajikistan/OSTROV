@@ -318,8 +318,8 @@
   matrices(boulderSource,boulders);matrices(boulderWarmSource,boulderWarm);
   boulderSource.isVisible=true;boulderWarmSource.isVisible=true;
 
-  // ISLAND MEADOW: 300,000 individual grass blades, split into local chunks.
-  // Only nearby chunks render, keeping the mobile GPU workload controlled.
+  // ISLAND MEADOW: preserve all 300,000 blades, but build in small frames
+  // so the player can enter the world before vegetation generation finishes.
   const grassBladeMat=mat("sunlit meadow grass","#789653",.96),grassBladeMat2=mat("deep grass blades","#4f713d",.98);
   function makeBlade(name,material){
     const mesh=new BABYLON.Mesh(name,scene),p=[-.075,0,0,.075,0,0,-.035,.52,0,.035,.52,0,0,.82,.025],ix=[0,2,1,1,2,3,2,4,3];
@@ -327,33 +327,39 @@
     mesh.material=material;mesh.isVisible=false;mesh.isPickable=false;return mesh;
   }
   const grassBladeA=makeBlade("grass blade source A",grassBladeMat),grassBladeB=makeBlade("grass blade source B",grassBladeMat2);
-  const GRASS_COLS=10,GRASS_ROWS=8,GRASS_TOTAL=60000,grassChunks=Array.from({length:GRASS_COLS*GRASS_ROWS},()=>[[],[]]);
-  let grassPlaced=0,grassAttempts=0;
-  while(grassPlaced<GRASS_TOTAL&&grassAttempts<GRASS_TOTAL*4){
-    grassAttempts++;
-    const x=-410+rand()*820,z=-340+rand()*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
-    if(r>.90||r<.34||riverDistance(x,z)<13)continue;
-    const y=heightAt(x,z);if(y<1||y>55)continue;
-    if(Math.abs(z-285)<16&&x>0&&x<230)continue;
-    const col=Math.min(GRASS_COLS-1,Math.floor((x+410)/82)),row=Math.min(GRASS_ROWS-1,Math.floor((z+340)/85));
-    const bucket=grassChunks[row*GRASS_COLS+col],scale=.55+rand()*.9,yaw=rand()*Math.PI*2;
-    for(let blade=0;blade<3;blade++){
-      const a=yaw+blade*Math.PI/3,px=x+(rand()-.5)*.22,pz=z+(rand()-.5)*.22;
-      bucket[blade===1?1:0].push(composeTilt(px,y+.42,pz,scale,scale,scale,a,(rand()-.5)*.18));
-    }
-    grassPlaced+=3;
-  }
+  const GRASS_COLS=10,GRASS_ROWS=8,GRASS_TOTAL=300000,grassChunks=Array.from({length:GRASS_COLS*GRASS_ROWS},()=>[[],[]]);
   const grassChunkMeshes=[];
-  grassChunks.forEach((bucket,index)=>{
-    const col=index%GRASS_COLS,row=Math.floor(index/GRASS_COLS),cx=-369+col*82,cz=-297.5+row*85;
-    for(let type=0;type<2;type++){
-      if(!bucket[type].length)continue;
-      const mesh=(type===0?grassBladeA:grassBladeB).clone("grass chunk "+index+" "+type);
-      mesh.isVisible=true;matrices(mesh,bucket[type]);grassChunkMeshes.push({mesh,x:cx,z:cz});
+  let grassPlaced=0,grassAttempts=0,grassVisibilityTimer=0,grassReady=false;
+  async function buildGrass(){
+    const batchAttempts=2200,maxAttempts=GRASS_TOTAL*8;
+    while(grassPlaced<GRASS_TOTAL&&grassAttempts<maxAttempts){
+      const stopAt=grassAttempts+batchAttempts;
+      while(grassPlaced<GRASS_TOTAL&&grassAttempts<stopAt&&grassAttempts<maxAttempts){
+        grassAttempts++;
+        const x=-410+rand()*820,z=-340+rand()*680,r=Math.sqrt((x/430)**2+(z/350)**2)/coastRadius(Math.atan2(z/350,x/430));
+        if(r>.90||r<.34||riverDistance(x,z)<13)continue;
+        const y=heightAt(x,z);if(y<1||y>55)continue;
+        if(Math.abs(z-285)<16&&x>0&&x<230)continue;
+        const col=Math.min(GRASS_COLS-1,Math.floor((x+410)/82)),row=Math.min(GRASS_ROWS-1,Math.floor((z+340)/85));
+        const bucket=grassChunks[row*GRASS_COLS+col],scale=.55+rand()*.9,yaw=rand()*Math.PI*2;
+        for(let blade=0;blade<3;blade++){
+          const a=yaw+blade*Math.PI/3,px=x+(rand()-.5)*.22,pz=z+(rand()-.5)*.22;
+          bucket[blade===1?1:0].push(composeTilt(px,y+.42,pz,scale,scale,scale,a,(rand()-.5)*.18));
+        }
+        grassPlaced+=3;
+      }
+      await new Promise(resolve=>requestAnimationFrame(resolve));
     }
-  });
-  grassBladeA.dispose();grassBladeB.dispose();
-  let grassVisibilityTimer=0;
+    grassChunks.forEach((bucket,index)=>{
+      const col=index%GRASS_COLS,row=Math.floor(index/GRASS_COLS),cx=-369+col*82,cz=-297.5+row*85;
+      for(let type=0;type<2;type++){
+        if(!bucket[type].length)continue;
+        const mesh=(type===0?grassBladeA:grassBladeB).clone("grass chunk "+index+" "+type);
+        mesh.isVisible=false;matrices(mesh,bucket[type]);grassChunkMeshes.push({mesh,x:cx,z:cz});
+      }
+    });
+    grassBladeA.dispose();grassBladeB.dispose();grassReady=true;
+  }
   function updateGrassVisibility(dt){
     grassVisibilityTimer-=dt;if(grassVisibilityTimer>0)return;grassVisibilityTimer=.35;
     for(const chunk of grassChunkMeshes)chunk.mesh.isVisible=Math.hypot(chunk.x-player.position.x,chunk.z-player.position.z)<205;
@@ -482,7 +488,7 @@
 
   // WILDERNESS STORY: the explorer survived a shipwreck and starts with nothing.
   // Hide all old civilization and built infrastructure; keep terrain, vegetation, rocks, water and survival items.
-  const wildernessKeep=/^(OSTROV island terrain|ocean|coastal sand|winding river|tree |tree trunk source|tree crown source|tree crown highlight source|pine |pine trunk source|pine crown source|broadleaf |broadleaf trunk source|broadleaf canopy source|autumn |autumn trunk source|autumn canopy source|palm tree |palm leaf |banana tree |banana leaf |african acacia |african baobab |fruit tree |fruit tree trunk source|fruit tree canopy source|boulder |warm boulder source|grass blade|grass chunk|hidden shovel|shovel handle|shovel blade|distant resource island|distant island raised ground|remote resource |explorer )/i;
+  const wildernessKeep=/^(OSTROV island terrain|ocean|coastal sand|white foamy shoreline|winding river|tree |tree trunk source|tree crown source|tree crown highlight source|pine |pine trunk source|pine crown source|broadleaf |broadleaf trunk source|broadleaf canopy source|autumn |autumn trunk source|autumn canopy source|palm tree |palm leaf |banana tree |banana leaf |african acacia |african baobab |fruit tree |fruit tree trunk source|fruit tree canopy source|boulder |warm boulder source|grass blade|grass chunk|hidden shovel|shovel handle|shovel blade|distant resource island|distant island raised ground|remote resource |explorer )/i;
   for(const mesh of scene.meshes){
     if(!wildernessKeep.test(mesh.name))mesh.setEnabled(false);
   }
@@ -522,6 +528,6 @@
   document.getElementById("closeSettings").addEventListener("click",()=>document.getElementById("settings").classList.add("hidden"));
   document.getElementById("hud").classList.remove("hidden");
   scene.executeWhenReady(()=>{document.getElementById("loading").classList.add("done");setTimeout(()=>document.getElementById("loading").remove(),600);});
-  engine.runRenderLoop(()=>scene.render());window.addEventListener("resize",()=>engine.resize());
+  engine.runRenderLoop(()=>scene.render());buildGrass().catch(error=>{console.error("Grass generation failed",error);showStatus("Ошибка загрузки растительности: "+error.message);});window.addEventListener("resize",()=>engine.resize());
   document.addEventListener("visibilitychange",()=>{if(document.hidden)engine.stopRenderLoop();else engine.runRenderLoop(()=>scene.render());});
 })();
