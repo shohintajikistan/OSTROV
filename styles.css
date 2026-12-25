@@ -19,3 +19,11 @@
 .builder-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#88a8b2;font-size:9px}.builder-foot button{border:1px solid #ffffff2b;border-radius:8px;background:#17384a;color:#eaf8f3;padding:7px 9px;font-size:10px}
 .toast{position:absolute;z-index:9;top:calc(env(safe-area-inset-top) + 62px);left:50%;transform:translate(-50%,-8px);background:#062b2aee;border:1px solid #55cda5;color:#eafff5;border-radius:10px;padding:9px 13px;font-size:11px;opacity:0;pointer-events:none;transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}
 @media(min-width:700px){.map-stage{inset-bottom:190px}.tool{flex-basis:76px;height:68px}.builder{padding-left:max(18px,calc((100vw - 900px)/2));padding-right:max(18px,calc((100vw - 900px)/2))}}
+
+/* OSTROV 360 degree 3D island builder */
+.stage-3d{inset:66px 0 192px;background:radial-gradient(ellipse at 50% 42%,#1b596b,#071e30 78%)}
+#island3D{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+.camera-tools{position:absolute;z-index:3;right:10px;top:34px;display:flex;gap:6px}
+.camera-tools button{border:1px solid #ffffff40;background:#092b3bdc;color:#e9fbf5;border-radius:9px;padding:7px 9px;font-size:10px}
+#load3dError{position:absolute;z-index:4;left:10%;right:10%;top:45%;padding:14px;border-radius:12px;background:#6a2929;color:#fff;text-align:center;font-size:12px}
+@media(max-height:650px){.stage-3d{inset:60px 0 174px}.builder{padding-top:7px}.tool{height:54px}.builder-head{margin-bottom:5px}}
