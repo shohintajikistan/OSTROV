@@ -82,6 +82,32 @@ function heightAt(x,z){
  return Math.max(.35,raw*beachFade);
 }
 function material(name,diffuse,rough=.9){const m=new B.StandardMaterial(name,scene);m.diffuseColor=B.Color3.FromHexString(diffuse);m.specularColor=new B.Color3(.08,.09,.07);m.specularPower=32;m.roughness=rough;return m;}
+function makeProceduralSurfaceTexture(kind){
+ const size=256,tex=new B.DynamicTexture('procedural '+kind+' surface',{width:size,height:size},scene,false);
+ const ctx=tex.getContext(),img=ctx.createImageData(size,size);
+ let seed=kind==='bark'?1297:kind==='stone'?8819:4471;
+ const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=(y*size+x)*4,n=(rnd()-.5)*24;
+  if(kind==='bark'){
+   const grain=Math.sin(x*.19+Math.sin(y*.035)*3)*13+Math.sin(x*.47+y*.018)*5;
+   img.data[i]=91+grain+n;img.data[i+1]=65+grain*.72+n*.65;img.data[i+2]=43+grain*.48+n*.45;
+  }else{
+   const cloud=Math.sin(x*.055+Math.sin(y*.041)*2)*9+Math.sin(y*.13-x*.09)*5;
+   const crack=Math.pow(Math.max(0,Math.sin(x*.16+y*.11+Math.sin(y*.05)*2)),18)*-24;
+   const v=kind==='stone'?112+cloud+n+crack:70+cloud+n;
+   img.data[i]=v;img.data[i+1]=v+(kind==='stone'?2:12);img.data[i+2]=v+(kind==='stone'?0:-8);
+  }
+  img.data[i+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ if(kind==='bark'){
+  for(let i=0;i<190;i++){const x=rnd()*size,y=rnd()*size;ctx.strokeStyle=rnd()>.5?'rgba(35,23,15,.38)':'rgba(190,145,92,.2)';ctx.lineWidth=.5+rnd()*1.4;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rnd()-.5)*5,y+8+rnd()*35);ctx.stroke();}
+ }else if(kind==='stone'){
+  for(let i=0;i<900;i++){const x=rnd()*size,y=rnd()*size;ctx.fillStyle=rnd()>.5?'rgba(235,235,220,.16)':'rgba(30,33,31,.18)';ctx.fillRect(x,y,1+rnd()*3,1+rnd()*3);}
+ }
+ tex.update(false);tex.wrapU=B.Texture.WRAP_ADDRESSMODE;tex.wrapV=B.Texture.WRAP_ADDRESSMODE;tex.anisotropicFilteringLevel=4;return tex;
+}
 const landMat=new B.StandardMaterial('living earth',scene);landMat.diffuseColor=new B.Color3(1,1,1);landMat.specularColor=new B.Color3(.04,.05,.04);landMat.diffuseColor=new B.Color3(.88,.92,.82);landMat.useVertexColors=true;landMat.backFaceCulling=false;landMat.twoSidedLighting=true;
 // Procedural grass/soil albedo: seamless mottled earth with tiny blades and clover-like flecks.
 function makeGrassGroundTexture(){
@@ -161,7 +187,7 @@ function buildSandBeach(){
 const beach=buildSandBeach();
 function makeTree(kind){
  const root=new B.TransformNode('treeRoot',scene);
- const bark=material('bark '+kind,'#66503a');const leaf1=material('foliage '+kind,kind==='pine'?'#315b38':kind==='palm'?'#477b42':'#356b3c');const leaf2=material('foliage light '+kind,kind==='pine'?'#426d43':kind==='palm'?'#66964b':'#56864a');
+ const bark=material('bark '+kind,'#66503a');bark.diffuseTexture=makeProceduralSurfaceTexture('bark');bark.diffuseColor=new B.Color3(1,1,1);const leaf1=material('foliage '+kind,kind==='pine'?'#315b38':kind==='palm'?'#477b42':'#356b3c');const leaf2=material('foliage light '+kind,kind==='pine'?'#426d43':kind==='palm'?'#66964b':'#56864a');
  // Flat, overlapping leaf cards add dense foliage between the visible branches.
  const leafCanvas=new B.DynamicTexture('leaf-card-texture '+kind,{width:128,height:128},scene,false);
  const lctx=leafCanvas.getContext();
@@ -267,15 +293,33 @@ function makeTree(kind){
  }
  const merged=B.Mesh.MergeMeshes(root.getChildMeshes(),true,true,undefined,false,true);root.dispose();merged.name=kind+' tree';merged.isVisible=true;merged.isPickable=false;return merged;
 }
-function scatter(proto,count,kind){
- const matrices=new Float32Array(count*16);let n=0;
- for(let i=0;i<count*3&&n<count;i++){const x=(rand()-.5)*6800,z=(rand()-.5)*1900,r=coastRadius(x,z);if(r>.94)continue;const y=heightAt(x,z);if(y<12)continue;
- if(kind==='forest'&&rand()>.76)continue;if(kind==='hill'&&y<105&&rand()>.45)continue;
- const scale=kind==='grass'?.65+rand()*1.1:kind==='rock'?.65+rand()*2.1:.72+rand()*1.05;
- const matrix=B.Matrix.Compose(new B.Vector3(scale*(kind==='tree'?.8+rand()*.5:1),scale,scale),B.Quaternion.RotationYawPitchRoll(rand()*Math.PI*2,(rand()-.5)*.12,(rand()-.5)*.12),new B.Vector3(x,y,z));
- matrix.copyToArray(matrices,n*16);n++;
+const distanceCullBatches=[];
+const CULL_SECTOR_SIZE=420;
+function makeSectorBatches(proto,groups,range,label){
+ proto.isVisible=false;
+ for(const [key,matrices] of groups){
+  const [sx,sz]=key.split(':').map(Number),mesh=proto.clone(label+' sector '+key);
+  mesh.isVisible=false;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=false;
+  mesh.thinInstanceSetBuffer('matrix',new Float32Array(matrices),16,true);
+  mesh.thinInstanceRefreshBoundingInfo();
+  distanceCullBatches.push({mesh,x:(sx+.5)*CULL_SECTOR_SIZE-3400,z:(sz+.5)*CULL_SECTOR_SIZE-950,range});
  }
- proto.thinInstanceSetBuffer('matrix',matrices.slice(0,n*16),16,true);proto.thinInstanceRefreshBoundingInfo();return n;
+}
+function scatter(proto,count,kind){
+ const groups=new Map();let n=0;
+ for(let i=0;i<count*3&&n<count;i++){
+  const x=(rand()-.5)*6800,z=(rand()-.5)*1900,r=coastRadius(x,z);if(r>.94)continue;
+  const y=heightAt(x,z);if(y<12)continue;
+  if(kind==='forest'&&rand()>.76)continue;if(kind==='hill'&&y<105&&rand()>.45)continue;
+  const scale=kind==='grass'?.65+rand()*1.1:kind==='rock'?.65+rand()*2.1:.72+rand()*1.05;
+  const matrix=B.Matrix.Compose(new B.Vector3(scale*(kind==='tree'?.8+rand()*.5:1),scale,scale),B.Quaternion.RotationYawPitchRoll(rand()*Math.PI*2,(rand()-.5)*.12,(rand()-.5)*.12),new B.Vector3(x,y,z));
+  const sx=Math.floor((x+3400)/CULL_SECTOR_SIZE),sz=Math.floor((z+950)/CULL_SECTOR_SIZE),key=sx+':'+sz;
+  if(!groups.has(key))groups.set(key,[]);
+  const arr=groups.get(key),raw=new Array(16);matrix.copyToArray(raw,0);arr.push(...raw);n++;
+ }
+ const range=kind==='rock'?1050:kind==='forest'||kind==='hill'?1550:900;
+ makeSectorBatches(proto,groups,range,kind);
+ return n;
 }
 function makeRock(kind='round'){
  // Hand-shaped procedural boulders: each archetype has its own silhouette and surface breakup.
@@ -297,7 +341,7 @@ function makeRock(kind='round'){
  m.updateVerticesData(B.VertexBuffer.PositionKind,p);
  m.setVerticesData(B.VertexBuffer.ColorKind,colors);
  const mat=new B.StandardMaterial('stone surface '+kind,scene);
- mat.diffuseColor=new B.Color3(.72,.73,.69);
+ mat.diffuseColor=new B.Color3(.92,.92,.9);mat.diffuseTexture=makeProceduralSurfaceTexture('stone');
  mat.specularColor=new B.Color3(.12,.13,.12);mat.specularPower=18;
  mat.useVertexColors=true;m.material=mat;
  m.isVisible=true;m.isPickable=false;return m;
@@ -321,16 +365,18 @@ function makeGrassClumps(){
  B.VertexData.ComputeNormals(positions,indices,vd.normals);vd.applyToMesh(m,true);
  const mat=new B.StandardMaterial('fine meadow blades',scene);mat.diffuseColor=new B.Color3(1,1,1);mat.useVertexColors=true;mat.backFaceCulling=false;mat.specularColor=new B.Color3(.015,.02,.01);m.material=mat;
  m.isPickable=false;m.alwaysSelectAsActiveMesh=false;
- const count=100000,matrices=new Float32Array(count*16);let n=0,attempts=0;
+ const count=100000,groups=new Map();let n=0,attempts=0;
  while(n<count&&attempts<count*4){
   attempts++;const x=(rand()-.5)*6800,z=(rand()-.5)*1900;
   if(coastRadius(x,z)>.935)continue;
   const y=heightAt(x,z);if(y<9)continue;
   const scale=.72+rand()*.72;
   const matrix=B.Matrix.Compose(new B.Vector3(scale,scale,scale),B.Quaternion.RotationYawPitchRoll(rand()*Math.PI*2,0,0),new B.Vector3(x,y+.15,z));
-  matrix.copyToArray(matrices,n*16);n++;
+  const sx=Math.floor((x+3400)/CULL_SECTOR_SIZE),sz=Math.floor((z+950)/CULL_SECTOR_SIZE),key=sx+':'+sz;
+  if(!groups.has(key))groups.set(key,[]);
+  const raw=new Array(16);matrix.copyToArray(raw,0);groups.get(key).push(...raw);n++;
  }
- m.thinInstanceSetBuffer('matrix',matrices.slice(0,n*16),16,true);m.thinInstanceRefreshBoundingInfo();
+ makeSectorBatches(m,groups,560,'grass');
  return {mesh:m,tufts:n,blades:n*10};
 }
 status.textContent='Выращиваем лес и миллион травинок';progress.style.width='38%';
@@ -401,9 +447,25 @@ function zoomBy(factor){camera.radius=clamp(camera.radius*factor,camera.lowerRad
 document.getElementById('zoomIn').addEventListener('click',()=>zoomBy(.78));
 document.getElementById('zoomOut').addEventListener('click',()=>zoomBy(1.28));
 const startTime=performance.now();
+let lastCullX=Infinity,lastCullZ=Infinity;
+function updateDistanceCulling(force=false){
+ const cam=camera.position;
+ if(!force&&Math.abs(cam.x-lastCullX)<34&&Math.abs(cam.z-lastCullZ)<34)return;
+ lastCullX=cam.x;lastCullZ=cam.z;
+ for(const item of distanceCullBatches){
+  const dx=cam.x-item.x,dz=cam.z-item.z;
+  item.mesh.isVisible=(dx*dx+dz*dz)<item.range*item.range;
+ }
+ for(const p of surfPatches){
+  const dx=cam.x-p.mesh.position.x,dz=cam.z-p.mesh.position.z;
+  p.mesh.isVisible=(dx*dx+dz*dz)<1500*1500;
+ }
+}
+updateDistanceCulling(true);
 engine.runRenderLoop(()=>{
  const t=(performance.now()-startTime)*.001;
- for(const p of surfPatches){const pulse=.82+.18*Math.sin(t*1.15+p.phase);p.mesh.scaling.x=p.sx*pulse;p.mesh.scaling.y=p.sz*(.9+.1*Math.cos(t+p.phase));}
+ updateDistanceCulling();
+ for(const p of surfPatches){if(!p.mesh.isVisible)continue;const pulse=.82+.18*Math.sin(t*1.15+p.phase);p.mesh.scaling.x=p.sx*pulse;p.mesh.scaling.y=p.sz*(.9+.1*Math.cos(t+p.phase));}
  scene.render();
 });
 window.addEventListener('resize',()=>engine.resize());
