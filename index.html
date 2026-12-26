@@ -155,7 +155,20 @@ function makeTree(kind){
  const trunk=B.MeshBuilder.CreateCylinder('trunk',{height:kind==='pine'?18:kind==='palm'?23:15,diameterTop:kind==='palm'?1.1:1.8,diameterBottom:kind==='palm'?2.4:3.1,tessellation:7},scene);trunk.position.y=kind==='pine'?9:kind==='palm'?11.5:7.5;trunk.material=bark;trunk.parent=root;
  if(kind==='pine'){for(let i=0;i<4;i++){const c=B.MeshBuilder.CreateCylinder('pine crown',{height:11-i*1.1,diameterTop:0,diameterBottom:10-i*1.5,tessellation:7},scene);c.position.y=8+i*3.3;c.material=i%2?leaf2:leaf1;c.parent=root;}}
  else if(kind==='palm'){const crownY=22;for(let i=0;i<8;i++){const a=i*Math.PI/4;const leaf=B.MeshBuilder.CreateBox('palm frond',{width:1.2,height:.38,depth:13},scene);leaf.position.set(Math.sin(a)*4,crownY-1.7,Math.cos(a)*4);leaf.rotation.y=a;leaf.rotation.x=-.25;leaf.material=i%3?leaf1:leaf2;leaf.parent=root;}const crown=B.MeshBuilder.CreateSphere('palm crown',{diameter:3.5,segments:6},scene);crown.position.y=crownY;crown.material=leaf2;crown.parent=root;}
- else {for(let i=0;i<5;i++){const s=B.MeshBuilder.CreateSphere('leaf crown',{diameter:9+rand()*3,segments:6},scene);s.position.set((rand()-.5)*5,11+rand()*4,(rand()-.5)*5);s.scaling.y=.8+rand()*.35;s.material=i%3?leaf1:leaf2;s.parent=root;}}
+ else {
+  // Broadleaf canopy: irregular overlapping crowns plus visible supporting limbs.
+  for(let i=0;i<5;i++){
+   const a=i*Math.PI*2/5,branch=B.MeshBuilder.CreateCylinder('angled tree branch',{height:8,diameterTop:.65,diameterBottom:1.35,tessellation:6},scene);
+   branch.position.set(Math.sin(a)*2.2,9.5,Math.cos(a)*2.2);branch.rotation.z=Math.sin(a)*.48;branch.rotation.x=Math.cos(a)*.48;branch.material=bark;branch.parent=root;
+  }
+  for(let i=0;i<9;i++){
+   const a=i*2.399,ring=i<5?2.7:1.5;
+   const s=B.MeshBuilder.CreateSphere('layered natural leaf crown',{diameter:8+rand()*3,segments:7},scene);
+   s.position.set(Math.cos(a)*ring,11+rand()*4+(i%3)*.6,Math.sin(a)*ring);
+   s.scaling.set(.82+rand()*.38,.72+rand()*.35,.82+rand()*.38);
+   s.material=i%4?leaf1:leaf2;s.parent=root;
+  }
+ }
  const merged=B.Mesh.MergeMeshes(root.getChildMeshes(),true,true,undefined,false,true);root.dispose();merged.name=kind+' tree';merged.isVisible=true;merged.isPickable=false;return merged;
 }
 function scatter(proto,count,kind){
