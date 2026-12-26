@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#0b2730">
 <title>OSTROV — дикий остров</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b2730;font-family:system-ui,-apple-system,Segoe UI,sans-serif}#renderCanvas{width:100%;height:100%;display:block;touch-action:none;outline:0}.hud{position:fixed;z-index:2;left:14px;top:14px;color:#f4f4e9;background:linear-gradient(135deg,#102f32dc,#0b1d25c9);border:1px solid #ffffff25;border-radius:14px;padding:11px 14px;backdrop-filter:blur(12px);box-shadow:0 8px 30px #0005;max-width:calc(100vw - 28px)}.hud strong{display:block;font-size:15px;letter-spacing:.12em}.hud span{font-size:11px;color:#c2d5cb}.help{position:fixed;z-index:2;right:14px;bottom:14px;color:#e9f2e9;background:#102b30c9;border:1px solid #ffffff25;border-radius:12px;padding:9px 12px;font-size:11px;max-width:230px;backdrop-filter:blur(10px)}#loading{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#315d52,#102a31 65%,#081a22);color:#f1f3df;text-align:center;transition:opacity .5s}#loading.hide{opacity:0;pointer-events:none}.loadbox{width:min(82vw,340px)}.loadbox b{font-size:23px;letter-spacing:.18em}.bar{height:4px;background:#ffffff24;border-radius:9px;margin-top:18px;overflow:hidden}.bar i{display:block;width:0;height:100%;background:#c4d89a;transition:width .2s}.loadbox small{display:block;margin-top:10px;color:#d0dfd0}
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b2730;font-family:system-ui,-apple-system,Segoe UI,sans-serif}#renderCanvas{width:100%;height:100%;display:block;touch-action:none;outline:0}.hud{position:fixed;z-index:2;left:14px;top:14px;color:#f4f4e9;background:linear-gradient(135deg,#102f32dc,#0b1d25c9);border:1px solid #ffffff25;border-radius:14px;padding:11px 14px;backdrop-filter:blur(12px);box-shadow:0 8px 30px #0005;max-width:calc(100vw - 28px)}.hud strong{display:block;font-size:15px;letter-spacing:.12em}.hud span{font-size:11px;color:#c2d5cb}.sound{position:fixed;z-index:3;left:14px;bottom:14px;border:1px solid #ffffff35;border-radius:12px;padding:11px 14px;background:#102b30df;color:#f4f4e9;font:600 12px system-ui;backdrop-filter:blur(10px)}.sound:active{transform:scale(.97)}.help{position:fixed;z-index:2;right:14px;bottom:14px;color:#e9f2e9;background:#102b30c9;border:1px solid #ffffff25;border-radius:12px;padding:9px 12px;font-size:11px;max-width:230px;backdrop-filter:blur(10px)}#loading{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#315d52,#102a31 65%,#081a22);color:#f1f3df;text-align:center;transition:opacity .5s}#loading.hide{opacity:0;pointer-events:none}.loadbox{width:min(82vw,340px)}.loadbox b{font-size:23px;letter-spacing:.18em}.bar{height:4px;background:#ffffff24;border-radius:9px;margin-top:18px;overflow:hidden}.bar i{display:block;width:0;height:100%;background:#c4d89a;transition:width .2s}.loadbox small{display:block;margin-top:10px;color:#d0dfd0}
 </style>
 </head>
 <body>
 <canvas id="renderCanvas"></canvas>
 <div class="hud"><strong>OSTROV</strong><span>Дикий остров · 7 × 2 км · первая глава</span></div>
-<div class="help">Проводи пальцем, чтобы вращать камеру. Сведи или разведи два пальца, чтобы приблизить остров.</div>
+<button class="sound" id="soundButton" type="button">♫ Включить шум волн</button><div class="help">Проводи пальцем, чтобы вращать камеру. Сведи или разведи два пальца, чтобы приблизить остров.</div>
 <div id="loading"><div class="loadbox"><b>OSTROV</b><div>Создаём природный остров…</div><div class="bar"><i id="progress"></i></div><small id="status">Поднимаем рельеф и берег</small></div></div>
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
 <script>
@@ -46,8 +46,9 @@ function heightAt(x,z){
  const peaks=(Math.pow(Math.max(0,Math.sin(x*.0015+1.2)*.5+.5),3)*210)+(Math.pow(Math.max(0,Math.sin(x*.00083-1.8)*.5+.5),5)*180);
  const hills=(Math.sin(x*.0018+z*.001)*72+Math.cos(z*.0031-x*.0008)*42+noise(x,z)*65);
  const central= Math.max(0,1-r*.85);
- const h=16+inland*(hills+ridge*(120+peaks)+central*75)-shore*17;
- return Math.max(1,h);
+ const raw=16+inland*(hills+ridge*(120+peaks)+central*75)-shore*17;
+ const beachFade=1-smooth(.91,1,r);
+ return Math.max(.35,raw*beachFade);
 }
 function material(name,diffuse,rough=.9){const m=new B.StandardMaterial(name,scene);m.diffuseColor=B.Color3.FromHexString(diffuse);m.specularColor=new B.Color3(.08,.09,.07);m.specularPower=32;m.roughness=rough;return m;}
 const landMat=new B.StandardMaterial('living earth',scene);landMat.diffuseColor=new B.Color3(1,1,1);landMat.specularColor=new B.Color3(.04,.05,.04);landMat.diffuseColor=new B.Color3(.88,.92,.82);landMat.useVertexColors=true;
@@ -65,6 +66,33 @@ function buildTerrain(){
 }
 status.textContent='Формируем берег и горы';progress.style.width='18%';
 const terrain=buildTerrain();
+// A continuous, gently sloping sandy beach follows the irregular coastline.
+function buildSandBeach(){
+ const segments=420, rings=[.91,.94,.97,.995], positions=[],indices=[],colors=[];
+ for(let i=0;i<=segments;i++){
+  const a=i/segments*Math.PI*2;
+  const edge=1+.045*Math.sin(a*5+1.2)+.027*Math.sin(a*11-.7)+.018*Math.sin(a*19+2);
+  for(let j=0;j<rings.length;j++){
+   const r=rings[j],x=Math.cos(a)*3500*edge*r,z=Math.sin(a)*1000*edge*r;
+   const y=Math.max(.42,heightAt(x,z)+1.15);
+   positions.push(x,y,z);
+   const grain=(Math.sin(a*73+j*17)+Math.sin(a*139-j*9))*.018;
+   const blend=j/(rings.length-1);
+   colors.push(.78+grain-blend*.035,.69+grain-blend*.035,.49+grain*.7,1);
+  }
+ }
+ for(let i=0;i<segments;i++)for(let j=0;j<rings.length-1;j++){
+  const a=i*rings.length+j,b=a+1,c=a+rings.length,d=c+1;
+  indices.push(a,c,b,b,c,d);
+ }
+ const mesh=new B.Mesh('soft golden sand beach',scene),vd=new B.VertexData();
+ vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.normals=[];
+ B.VertexData.ComputeNormals(positions,indices,vd.normals);vd.applyToMesh(mesh,true);
+ const mat=new B.StandardMaterial('warm fine beach sand',scene);
+ mat.diffuseColor=new B.Color3(1,1,1);mat.useVertexColors=true;mat.specularColor=new B.Color3(.12,.11,.08);mat.specularPower=12;
+ mesh.material=mat;mesh.receiveShadows=true;mesh.isPickable=false;return mesh;
+}
+const beach=buildSandBeach();
 function makeTree(kind){
  const root=new B.TransformNode('treeRoot',scene);
  const bark=material('bark '+kind,'#66503a');const leaf1=material('foliage '+kind,kind==='pine'?'#315b38':kind==='palm'?'#477b42':'#356b3c');const leaf2=material('foliage light '+kind,kind==='pine'?'#426d43':kind==='palm'?'#66964b':'#56864a');
@@ -110,12 +138,51 @@ status.textContent='Оставляем следы кораблекрушения
 buildWreck();
 // Small surf ribbons along the irregular shoreline: broken pale foam patches, not a perfect ring.
 const foamMat=material('shore foam','#e8eee0');foamMat.alpha=.66;
-for(let i=0;i<160;i++){const a=rand()*Math.PI*2;const edge=1+.045*Math.sin(a*5+1.2)+.027*Math.sin(a*11-.7);const x=Math.cos(a)*3500*edge,z=Math.sin(a)*1000*edge;const f=B.MeshBuilder.CreateDisc('shore foam',{radius:7+rand()*16,tessellation:7},scene);f.rotation.x=Math.PI/2;f.rotation.z=rand()*Math.PI;f.position.set(x,-1.2,z);f.scaling.x=1.8+rand()*2;f.material=foamMat;f.isPickable=false;}
+const surfPatches=[];
+for(let i=0;i<190;i++){
+ const a=rand()*Math.PI*2,edge=1+.045*Math.sin(a*5+1.2)+.027*Math.sin(a*11-.7)+.018*Math.sin(a*19+2);
+ const r=.998+rand()*.004,x=Math.cos(a)*3500*edge*r,z=Math.sin(a)*1000*edge*r;
+ const f=B.MeshBuilder.CreateDisc('moving white sea foam',{radius:5+rand()*15,tessellation:8},scene);
+ f.rotation.x=Math.PI/2;f.rotation.z=rand()*Math.PI;f.position.set(x,.55+rand()*.25,z);
+ const sx=1.5+rand()*2.5,sz=.55+rand()*.7;f.scaling.set(sx,sz,1);f.material=foamMat;f.isPickable=false;
+ surfPatches.push({mesh:f,sx,sz,phase:rand()*Math.PI*2});
+}
 shadow.addShadowCaster(terrain);
 camera.setTarget(new B.Vector3(-150,90,0));
 progress.style.width='100%';status.textContent='Остров готов к исследованию';
 setTimeout(()=>loading.classList.add('hide'),500);
-engine.runRenderLoop(()=>scene.render());
+// Mobile browsers require a clear user gesture before starting audio.
+const soundButton=document.getElementById('soundButton');
+let audioContext=null,surfGain=null,soundOn=false;
+function startSurfSound(){
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC){soundButton.textContent='Звук волн недоступен';return;}
+ if(!audioContext){
+  audioContext=new AC();
+  const length=audioContext.sampleRate*4,buffer=audioContext.createBuffer(1,length,audioContext.sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(.65+Math.random()*.35);
+  const noise=audioContext.createBufferSource();noise.buffer=buffer;noise.loop=true;
+  const low=audioContext.createBiquadFilter();low.type='lowpass';low.frequency.value=720;low.Q.value=.55;
+  const high=audioContext.createBiquadFilter();high.type='highpass';high.frequency.value=85;
+  const swell=audioContext.createOscillator(),depth=audioContext.createGain();
+  swell.type='sine';swell.frequency.value=.075;depth.gain.value=.12;
+  surfGain=audioContext.createGain();surfGain.gain.value=.20;
+  swell.connect(depth);depth.connect(surfGain.gain);
+  noise.connect(high);high.connect(low);low.connect(surfGain);surfGain.connect(audioContext.destination);
+  noise.start();swell.start();
+ }
+ audioContext.resume().then(()=>{
+  soundOn=!soundOn;surfGain.gain.setTargetAtTime(soundOn?.20:0,audioContext.currentTime,.35);
+  soundButton.textContent=soundOn?'♫ Выключить шум волн':'♫ Включить шум волн';
+ });
+}
+soundButton.addEventListener('click',startSurfSound);
+const startTime=performance.now();
+engine.runRenderLoop(()=>{
+ const t=(performance.now()-startTime)*.001;
+ for(const p of surfPatches){const pulse=.82+.18*Math.sin(t*1.15+p.phase);p.mesh.scaling.x=p.sx*pulse;p.mesh.scaling.y=p.sz*(.9+.1*Math.cos(t+p.phase));}
+ scene.render();
+});
 window.addEventListener('resize',()=>engine.resize());
 })();
 </script>
