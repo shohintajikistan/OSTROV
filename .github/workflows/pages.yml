@@ -19,6 +19,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Check island page JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path('index.html').read_text(encoding='utf-8')
+          scripts = re.findall(r'<script>([\\s\\S]*?)</script>', html)
+          assert scripts, 'No inline application script found'
+          Path('/tmp/ostrov-check.js').write_text(scripts[-1], encoding='utf-8')
+          print('Inline application script extracted')
+          PY
+          node --check /tmp/ostrov-check.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
