@@ -143,7 +143,7 @@ for(let i=0;i<190;i++){
  const a=rand()*Math.PI*2,edge=1+.045*Math.sin(a*5+1.2)+.027*Math.sin(a*11-.7)+.018*Math.sin(a*19+2);
  const r=.998+rand()*.004,x=Math.cos(a)*3500*edge*r,z=Math.sin(a)*1000*edge*r;
  const f=B.MeshBuilder.CreateDisc('moving white sea foam',{radius:5+rand()*15,tessellation:8},scene);
- f.rotation.x=Math.PI/2;f.rotation.z=rand()*Math.PI;f.position.set(x,.55+rand()*.25,z);
+ f.rotation.x=-Math.PI/2;f.rotation.z=rand()*Math.PI;f.position.set(x,.55+rand()*.25,z);
  const sx=1.5+rand()*2.5,sz=.55+rand()*.7;f.scaling.set(sx,sz,1);f.material=foamMat;f.isPickable=false;
  surfPatches.push({mesh:f,sx,sz,phase:rand()*Math.PI*2});
 }
@@ -153,7 +153,7 @@ progress.style.width='100%';status.textContent='Остров готов к ис�
 setTimeout(()=>loading.classList.add('hide'),500);
 // Mobile browsers require a clear user gesture before starting audio.
 const soundButton=document.getElementById('soundButton');
-let audioContext=null,surfGain=null,soundOn=false;
+let audioContext=null,surfGain=null,masterGain=null,soundOn=false;
 function startSurfSound(){
  const AC=window.AudioContext||window.webkitAudioContext;
  if(!AC){soundButton.textContent='Звук волн недоступен';return;}
@@ -167,12 +167,13 @@ function startSurfSound(){
   const swell=audioContext.createOscillator(),depth=audioContext.createGain();
   swell.type='sine';swell.frequency.value=.075;depth.gain.value=.12;
   surfGain=audioContext.createGain();surfGain.gain.value=.20;
+  masterGain=audioContext.createGain();masterGain.gain.value=0;
   swell.connect(depth);depth.connect(surfGain.gain);
-  noise.connect(high);high.connect(low);low.connect(surfGain);surfGain.connect(audioContext.destination);
+  noise.connect(high);high.connect(low);low.connect(surfGain);surfGain.connect(masterGain);masterGain.connect(audioContext.destination);
   noise.start();swell.start();
  }
  audioContext.resume().then(()=>{
-  soundOn=!soundOn;surfGain.gain.setTargetAtTime(soundOn?.20:0,audioContext.currentTime,.35);
+  soundOn=!soundOn;masterGain.gain.setTargetAtTime(soundOn?1:0,audioContext.currentTime,.35);
   soundButton.textContent=soundOn?'♫ Выключить шум волн':'♫ Включить шум волн';
  });
 }
