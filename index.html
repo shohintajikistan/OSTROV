@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#0b2730">
 <title>OSTROV — дикий остров</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b2730;font-family:system-ui,-apple-system,Segoe UI,sans-serif}#renderCanvas{width:100%;height:100%;display:block;touch-action:none;outline:0}.hud{position:fixed;z-index:2;left:14px;top:14px;color:#f4f4e9;background:linear-gradient(135deg,#102f32dc,#0b1d25c9);border:1px solid #ffffff25;border-radius:14px;padding:11px 14px;backdrop-filter:blur(12px);box-shadow:0 8px 30px #0005;max-width:calc(100vw - 28px)}.hud strong{display:block;font-size:15px;letter-spacing:.12em}.hud span{font-size:11px;color:#c2d5cb}.sound{position:fixed;z-index:3;left:14px;bottom:14px;border:1px solid #ffffff35;border-radius:12px;padding:11px 14px;background:#102b30df;color:#f4f4e9;font:600 12px system-ui;backdrop-filter:blur(10px)}.sound:active{transform:scale(.97)}.help{position:fixed;z-index:2;right:14px;bottom:14px;color:#e9f2e9;background:#102b30c9;border:1px solid #ffffff25;border-radius:12px;padding:9px 12px;font-size:11px;max-width:230px;backdrop-filter:blur(10px)}#loading{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#315d52,#102a31 65%,#081a22);color:#f1f3df;text-align:center;transition:opacity .5s}#loading.hide{opacity:0;pointer-events:none}.loadbox{width:min(82vw,340px)}.loadbox b{font-size:23px;letter-spacing:.18em}.bar{height:4px;background:#ffffff24;border-radius:9px;margin-top:18px;overflow:hidden}.bar i{display:block;width:0;height:100%;background:#c4d89a;transition:width .2s}.loadbox small{display:block;margin-top:10px;color:#d0dfd0}
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b2730;font-family:system-ui,-apple-system,Segoe UI,sans-serif}#renderCanvas{width:100%;height:100%;display:block;touch-action:none;outline:0}.hud{position:fixed;z-index:2;left:14px;top:14px;color:#f4f4e9;background:linear-gradient(135deg,#102f32dc,#0b1d25c9);border:1px solid #ffffff25;border-radius:14px;padding:11px 14px;backdrop-filter:blur(12px);box-shadow:0 8px 30px #0005;max-width:calc(100vw - 28px)}.hud strong{display:block;font-size:15px;letter-spacing:.12em}.hud span{font-size:11px;color:#c2d5cb}.sound{position:fixed;z-index:3;left:14px;bottom:14px;border:1px solid #ffffff35;border-radius:12px;padding:11px 14px;background:#102b30df;color:#f4f4e9;font:600 12px system-ui;backdrop-filter:blur(10px)}.sound:active{transform:scale(.97)}.zoom{position:fixed;z-index:4;right:14px;top:14px;display:flex;flex-direction:column;gap:8px}.zoom button{width:46px;height:46px;border:1px solid #ffffff45;border-radius:13px;background:#102b30df;color:#f4f4e9;font:700 25px system-ui;backdrop-filter:blur(10px);box-shadow:0 5px 18px #0004;touch-action:manipulation}.zoom button:active{transform:scale(.94)}.help{position:fixed;z-index:2;right:14px;bottom:14px;color:#e9f2e9;background:#102b30c9;border:1px solid #ffffff25;border-radius:12px;padding:9px 12px;font-size:11px;max-width:230px;backdrop-filter:blur(10px)}#loading{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#315d52,#102a31 65%,#081a22);color:#f1f3df;text-align:center;transition:opacity .5s}#loading.hide{opacity:0;pointer-events:none}.loadbox{width:min(82vw,340px)}.loadbox b{font-size:23px;letter-spacing:.18em}.bar{height:4px;background:#ffffff24;border-radius:9px;margin-top:18px;overflow:hidden}.bar i{display:block;width:0;height:100%;background:#c4d89a;transition:width .2s}.loadbox small{display:block;margin-top:10px;color:#d0dfd0}
 </style>
 </head>
 <body>
 <canvas id="renderCanvas"></canvas>
 <div class="hud"><strong>OSTROV</strong><span>Дикий остров · 7 × 2 км · первая глава</span></div>
-<button class="sound" id="soundButton" type="button">♫ Включить шум волн</button><div class="help">Проводи пальцем, чтобы вращать камеру. Сведи или разведи два пальца, чтобы приблизить остров.</div>
+<button class="sound" id="soundButton" type="button">♫ Включить шум волн</button><div class="zoom"><button id="zoomIn" type="button" aria-label="Приблизить">+</button><button id="zoomOut" type="button" aria-label="Отдалить">−</button></div><div class="help">Вращай остров пальцем. Используй + и − или своди/разводи два пальца для масштаба.</div>
 <div id="loading"><div class="loadbox"><b>OSTROV</b><div>Создаём природный остров…</div><div class="bar"><i id="progress"></i></div><small id="status">Поднимаем рельеф и берег</small></div></div>
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
 <script>
@@ -30,7 +30,7 @@ const scene=new B.Scene(engine);
 scene.clearColor=new B.Color4(.48,.72,.82,1);
 scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogDensity=.00013;scene.fogColor=new B.Color3(.48,.69,.75);
 const camera=new B.ArcRotateCamera('islandCamera',-Math.PI/2.25,1.12,5900,new B.Vector3(0,120,0),scene);
-camera.lowerRadiusLimit=900;camera.upperRadiusLimit=9000;camera.lowerBetaLimit=.25;camera.upperBetaLimit=1.48;camera.wheelPrecision=35;camera.panningSensibility=75;camera.attachControl(canvas,true);
+camera.lowerRadiusLimit=900;camera.upperRadiusLimit=9000;camera.lowerBetaLimit=.25;camera.upperBetaLimit=1.48;camera.wheelPrecision=28;camera.pinchPrecision=35;camera.panningSensibility=75;camera.attachControl(canvas,true);
 const hemi=new B.HemisphericLight('skyLight',new B.Vector3(0,1,0),scene);hemi.intensity=.82;hemi.groundColor=new B.Color3(.28,.34,.25);
 const sun=new B.DirectionalLight('sun',new B.Vector3(-.55,-1,.35),scene);sun.position=new B.Vector3(2500,4200,-1800);sun.intensity=1.35;
 const shadow=new B.ShadowGenerator(1024,sun);shadow.useBlurExponentialShadowMap=true;shadow.blurKernel=16;shadow.bias=.0005;
@@ -72,7 +72,7 @@ function heightAt(x,z){
  return Math.max(.35,raw*beachFade);
 }
 function material(name,diffuse,rough=.9){const m=new B.StandardMaterial(name,scene);m.diffuseColor=B.Color3.FromHexString(diffuse);m.specularColor=new B.Color3(.08,.09,.07);m.specularPower=32;m.roughness=rough;return m;}
-const landMat=new B.StandardMaterial('living earth',scene);landMat.diffuseColor=new B.Color3(1,1,1);landMat.specularColor=new B.Color3(.04,.05,.04);landMat.diffuseColor=new B.Color3(.88,.92,.82);landMat.useVertexColors=true;
+const landMat=new B.StandardMaterial('living earth',scene);landMat.diffuseColor=new B.Color3(1,1,1);landMat.specularColor=new B.Color3(.04,.05,.04);landMat.diffuseColor=new B.Color3(.88,.92,.82);landMat.useVertexColors=true;landMat.backFaceCulling=false;landMat.twoSidedLighting=true;
 // Procedural grass/soil albedo: seamless mottled earth with tiny blades and clover-like flecks.
 function makeGrassGroundTexture(){
  const size=512,tex=new B.DynamicTexture('procedural meadow ground',{width:size,height:size},scene,false);
@@ -118,7 +118,7 @@ function buildTerrain(){
  colors.push(c[0],c[1],c[2],1);
  }}
  for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){const a=iz*(nx+1)+ix,b=a+1,c=a+nx+1,e=c+1;const cx=-w/2+(ix+.5)*w/nx,cz=-d/2+(iz+.5)*d/nz;if(coastRadius(cx,cz)<1){indices.push(a,c,b,b,c,e);}}
- const mesh=new B.Mesh('island terrain',scene);const vd=new B.VertexData();vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.uvs=uvs;vd.normals=[];B.VertexData.ComputeNormals(positions,indices,vd.normals);vd.applyToMesh(mesh,true);mesh.material=landMat;mesh.receiveShadows=true;return mesh;
+ const mesh=new B.Mesh('island terrain',scene);const vd=new B.VertexData();vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.uvs=uvs;vd.normals=[];B.VertexData.ComputeNormals(positions,indices,vd.normals);vd.applyToMesh(mesh,true);mesh.material=landMat;mesh.receiveShadows=true;mesh.isVisible=true;mesh.isPickable=false;mesh.refreshBoundingInfo();return mesh;
 }
 status.textContent='Формируем берег и горы';progress.style.width='18%';
 const terrain=buildTerrain();
@@ -271,6 +271,10 @@ function startSurfSound(){
  });
 }
 soundButton.addEventListener('click',startSurfSound);
+// Explicit mobile zoom controls; pinch and mouse wheel remain enabled.
+function zoomBy(factor){camera.radius=clamp(camera.radius*factor,camera.lowerRadiusLimit,camera.upperRadiusLimit);}
+document.getElementById('zoomIn').addEventListener('click',()=>zoomBy(.78));
+document.getElementById('zoomOut').addEventListener('click',()=>zoomBy(1.28));
 const startTime=performance.now();
 engine.runRenderLoop(()=>{
  const t=(performance.now()-startTime)*.001;
