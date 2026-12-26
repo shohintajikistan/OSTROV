@@ -207,13 +207,42 @@ function makeRock(kind='round'){
  m.isVisible=true;m.isPickable=false;return m;
 }
 function makeBush(){const m=B.MeshBuilder.CreateSphere('wild shrub',{diameter:8,segments:5},scene);m.scaling.y=.65;m.material=material('shrub','#426d38');m.isVisible=true;return m;}
-function makeGrass(){const m=B.MeshBuilder.CreatePlane('grass blade',{width:1.2,height:7,sideOrientation:B.Mesh.DOUBLESIDE},scene);m.position.y=3.5;m.rotation.y=.35;m.material=material('grass blade','#789447');m.isVisible=true;return m;}
-status.textContent='Выращиваем лес и высокие деревья';progress.style.width='38%';
+function makeGrassClumps(){
+ // One GPU-instanced tuft contains ten individual blades: 100,000 tufts = about one million blades.
+ const positions=[],indices=[],colors=[];
+ for(let k=0;k<10;k++){
+  const a=k*2.399963,rad=.12+(k%4)*.13,centerX=Math.cos(a)*rad,centerZ=Math.sin(a)*rad;
+  const yaw=a+(k%3)*.31,width=.085+(k%4)*.018,height=.72+(k%5)*.13;
+  const sideX=Math.cos(yaw)*width*.5,sideZ=Math.sin(yaw)*width*.5;
+  const leanX=Math.cos(yaw+1.1)*height*.18,leanZ=Math.sin(yaw+1.1)*height*.18;
+  const base=positions.length/3;
+  positions.push(centerX-sideX,0,centerZ-sideZ,centerX+sideX,0,centerZ+sideZ,centerX+leanX+sideX,height,centerZ+leanZ+sideZ,centerX+leanX-sideX,height,centerZ+leanZ-sideZ);
+  indices.push(base,base+1,base+2,base,base+2,base+3,base+2,base+1,base,base+3,base+2,base);
+  const shade=.82+(k%4)*.055;for(let v=0;v<4;v++)colors.push(.48*shade,.63*shade,.29*shade,1);
+ }
+ const m=new B.Mesh('ten-blade grass tuft',scene),vd=new B.VertexData();
+ vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.normals=[];
+ B.VertexData.ComputeNormals(positions,indices,vd.normals);vd.applyToMesh(m,true);
+ const mat=new B.StandardMaterial('fine meadow blades',scene);mat.diffuseColor=new B.Color3(1,1,1);mat.useVertexColors=true;mat.backFaceCulling=false;mat.specularColor=new B.Color3(.015,.02,.01);m.material=mat;
+ m.isPickable=false;m.alwaysSelectAsActiveMesh=false;
+ const count=100000,matrices=new Float32Array(count*16);let n=0,attempts=0;
+ while(n<count&&attempts<count*4){
+  attempts++;const x=(rand()-.5)*6800,z=(rand()-.5)*1900;
+  if(coastRadius(x,z)>.935)continue;
+  const y=heightAt(x,z);if(y<9)continue;
+  const scale=.72+rand()*.72;
+  const matrix=B.Matrix.Compose(new B.Vector3(scale,scale,scale),B.Quaternion.RotationYawPitchRoll(rand()*Math.PI*2,0,0),new B.Vector3(x,y+.15,z));
+  matrix.copyToArray(matrices,n*16);n++;
+ }
+ m.thinInstanceSetBuffer('matrix',matrices.slice(0,n*16),16,true);m.thinInstanceRefreshBoundingInfo();
+ return {mesh:m,tufts:n,blades:n*10};
+}
+status.textContent='Выращиваем лес и миллион травинок';progress.style.width='38%';
 const broad=makeTree('broadleaf'),pine=makeTree('pine'),palm=makeTree('palm');
 let total=0;total+=scatter(broad,1700,'forest');total+=scatter(pine,900,'hill');total+=scatter(palm,420,'forest');
 const bush=makeBush();total+=scatter(bush,1700,'forest');
 const rock=makeRock('round'),rockSlab=makeRock('slab'),rockTall=makeRock('tall');total+=scatter(rock,560,'rock');total+=scatter(rockSlab,330,'rock');total+=scatter(rockTall,240,'rock');
-const grass=makeGrass();total+=scatter(grass,5200,'grass');
+const grass=makeGrassClumps();total+=grass.tufts;
 function box(name,w,h,d,x,y,z,mat,rot=0){const m=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.position.set(x,y,z);m.rotation.y=rot;m.material=mat;m.receiveShadows=true;return m;}
 function cylinder(name,h,diam,x,y,z,mat,rot=0){const m=B.MeshBuilder.CreateCylinder(name,{height:h,diameter:diam,tessellation:8},scene);m.position.set(x,y,z);m.rotation.z=rot;m.material=mat;return m;}
 function buildWreck(){
