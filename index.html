@@ -153,13 +153,43 @@ function makeTree(kind){
  const root=new B.TransformNode('treeRoot',scene);
  const bark=material('bark '+kind,'#66503a');const leaf1=material('foliage '+kind,kind==='pine'?'#315b38':kind==='palm'?'#477b42':'#356b3c');const leaf2=material('foliage light '+kind,kind==='pine'?'#426d43':kind==='palm'?'#66964b':'#56864a');
  const trunk=B.MeshBuilder.CreateCylinder('trunk',{height:kind==='pine'?18:kind==='palm'?23:15,diameterTop:kind==='palm'?1.1:1.8,diameterBottom:kind==='palm'?2.4:3.1,tessellation:7},scene);trunk.position.y=kind==='pine'?9:kind==='palm'?11.5:7.5;trunk.material=bark;trunk.parent=root;
- if(kind==='pine'){for(let i=0;i<4;i++){const c=B.MeshBuilder.CreateCylinder('pine crown',{height:11-i*1.1,diameterTop:0,diameterBottom:10-i*1.5,tessellation:7},scene);c.position.y=8+i*3.3;c.material=i%2?leaf2:leaf1;c.parent=root;}}
+ const addLimb=(start,end,rBase,rTip)=>{
+  const dx=end.x-start.x,dy=end.y-start.y,dz=end.z-start.z,len=Math.sqrt(dx*dx+dy*dy+dz*dz);
+  const limb=B.MeshBuilder.CreateCylinder('tapered natural tree limb',{height:len,diameterTop:rTip*2,diameterBottom:rBase*2,tessellation:6},scene);
+  limb.position.set((start.x+end.x)*.5,(start.y+end.y)*.5,(start.z+end.z)*.5);
+  limb.rotation.x=-Math.atan2(dz,Math.sqrt(dx*dx+dy*dy));limb.rotation.z=Math.atan2(dx,dy);
+  limb.material=bark;limb.parent=root;return limb;
+ };
+ if(kind==='pine'){
+  // Layered whorls of tapered branches, with smaller upward twigs at their ends.
+  for(let tier=0;tier<5;tier++){
+   const y=6+tier*2.7,reach=5.7-tier*.55;
+   for(let k=0;k<7;k++){
+    const a=k*Math.PI*2/7+tier*.22;
+    const start=new B.Vector3(0,y,0),end=new B.Vector3(Math.cos(a)*reach,y+1.4,Math.sin(a)*reach);
+    addLimb(start,end,.48,.16);
+    const twigStart=end.clone(),twigEnd=end.add(new B.Vector3(Math.cos(a)*1.6,1.1,Math.sin(a)*1.6));
+    addLimb(twigStart,twigEnd,.19,.055);
+   }
+   const crown=B.MeshBuilder.CreateCylinder('pine foliage tier',{height:10-tier*.7,diameterTop:0,diameterBottom:10-tier*.8,tessellation:9},scene);
+   crown.position.y=y+1.1;crown.material=tier%2?leaf2:leaf1;crown.parent=root;
+  }
+ }
  else if(kind==='palm'){const crownY=22;for(let i=0;i<8;i++){const a=i*Math.PI/4;const leaf=B.MeshBuilder.CreateBox('palm frond',{width:1.2,height:.38,depth:13},scene);leaf.position.set(Math.sin(a)*4,crownY-1.7,Math.cos(a)*4);leaf.rotation.y=a;leaf.rotation.x=-.25;leaf.material=i%3?leaf1:leaf2;leaf.parent=root;}const crown=B.MeshBuilder.CreateSphere('palm crown',{diameter:3.5,segments:6},scene);crown.position.y=crownY;crown.material=leaf2;crown.parent=root;}
  else {
-  // Broadleaf canopy: irregular overlapping crowns plus visible supporting limbs.
-  for(let i=0;i<5;i++){
-   const a=i*Math.PI*2/5,branch=B.MeshBuilder.CreateCylinder('angled tree branch',{height:8,diameterTop:.65,diameterBottom:1.35,tessellation:6},scene);
-   branch.position.set(Math.sin(a)*2.2,9.5,Math.cos(a)*2.2);branch.rotation.z=Math.sin(a)*.48;branch.rotation.x=Math.cos(a)*.48;branch.material=bark;branch.parent=root;
+  // Main boughs split into secondary branches and fine outer twigs.
+  for(let tier=0;tier<3;tier++){
+   const y=5.4+tier*2.25,reach=4.1-tier*.45;
+   for(let k=0;k<6;k++){
+    const a=k*Math.PI/3+tier*.28;
+    const start=new B.Vector3(0,y,0);
+    const elbow=new B.Vector3(Math.cos(a)*reach*.62,y+1.05,Math.sin(a)*reach*.62);
+    const tip=new B.Vector3(Math.cos(a)*reach,y+2.35,Math.sin(a)*reach);
+    addLimb(start,elbow,.62-tier*.09,.32-tier*.045);
+    addLimb(elbow,tip,.32-tier*.045,.12);
+    const fork=new B.Vector3(Math.cos(a+.48)*reach*.82,y+2.65,Math.sin(a+.48)*reach*.82);
+    addLimb(elbow,fork,.22,.075);
+   }
   }
   for(let i=0;i<9;i++){
    const a=i*2.399,ring=i<5?2.7:1.5;
