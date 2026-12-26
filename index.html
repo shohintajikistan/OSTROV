@@ -162,6 +162,26 @@ const beach=buildSandBeach();
 function makeTree(kind){
  const root=new B.TransformNode('treeRoot',scene);
  const bark=material('bark '+kind,'#66503a');const leaf1=material('foliage '+kind,kind==='pine'?'#315b38':kind==='palm'?'#477b42':'#356b3c');const leaf2=material('foliage light '+kind,kind==='pine'?'#426d43':kind==='palm'?'#66964b':'#56864a');
+ // Flat, overlapping leaf cards add dense foliage between the visible branches.
+ const leafCanvas=new B.DynamicTexture('leaf-card-texture '+kind,{width:128,height:128},scene,false);
+ const lctx=leafCanvas.getContext();
+ lctx.clearRect(0,0,128,128);
+ for(let n=0;n<13;n++){
+  const x=64+Math.cos(n*2.4)*25,y=64+Math.sin(n*2.4)*25;
+  lctx.save();lctx.translate(x,y);lctx.rotate(n*1.7);
+  lctx.fillStyle=n%3===0?'#6f9d4d':n%3===1?'#3d783e':'#285f35';
+  lctx.beginPath();lctx.ellipse(0,0,10,22,0,0,Math.PI*2);lctx.fill();
+  lctx.strokeStyle='rgba(210,225,155,.48)';lctx.lineWidth=1.4;lctx.beginPath();lctx.moveTo(0,-17);lctx.lineTo(0,17);lctx.stroke();
+  lctx.restore();
+ }
+ leafCanvas.update();
+ const cardMat=new B.StandardMaterial('leaf card material '+kind,scene);
+ cardMat.diffuseTexture=leafCanvas;cardMat.opacityTexture=leafCanvas;cardMat.useAlphaFromDiffuseTexture=true;
+ cardMat.backFaceCulling=false;cardMat.specularColor=new B.Color3(.015,.02,.01);cardMat.roughness=1;
+ const addLeafCard=(x,y,z,w,h,rotY,rotZ=0)=>{
+  const card=B.MeshBuilder.CreatePlane('individual leaf card',{width:w,height:h,sideOrientation:B.Mesh.DOUBLESIDE},scene);
+  card.position.set(x,y,z);card.rotation.set(0,rotY,rotZ);card.material=cardMat;card.parent=root;return card;
+ };
  const trunk=B.MeshBuilder.CreateCylinder('trunk',{height:kind==='pine'?18:kind==='palm'?23:15,diameterTop:kind==='palm'?1.1:1.8,diameterBottom:kind==='palm'?2.4:3.1,tessellation:7},scene);trunk.position.y=kind==='pine'?9:kind==='palm'?11.5:7.5;trunk.material=bark;trunk.parent=root;
  const addLimb=(start,end,rBase,rTip)=>{
   const dx=end.x-start.x,dy=end.y-start.y,dz=end.z-start.z,len=Math.sqrt(dx*dx+dy*dy+dz*dz);
@@ -180,12 +200,18 @@ function makeTree(kind){
     addLimb(start,end,.48,.16);
     const twigStart=end.clone(),twigEnd=end.add(new B.Vector3(Math.cos(a)*1.6,1.1,Math.sin(a)*1.6));
     addLimb(twigStart,twigEnd,.19,.055);
+    for(let q=0;q<5;q++){
+     const t=.28+q*.16,px=Math.cos(a)*reach*t,pz=Math.sin(a)*reach*t;
+     addLeafCard(px,y+1.1+t*1.1,pz,1.05,.72,a+q*.55,(q%2?.18:-.16));
+    }
    }
    const crown=B.MeshBuilder.CreateCylinder('pine foliage tier',{height:10-tier*.7,diameterTop:0,diameterBottom:10-tier*.8,tessellation:9},scene);
    crown.position.y=y+1.1;crown.material=tier%2?leaf2:leaf1;crown.parent=root;
   }
  }
- else if(kind==='palm'){const crownY=22;for(let i=0;i<8;i++){const a=i*Math.PI/4;const leaf=B.MeshBuilder.CreateBox('palm frond',{width:1.2,height:.38,depth:13},scene);leaf.position.set(Math.sin(a)*4,crownY-1.7,Math.cos(a)*4);leaf.rotation.y=a;leaf.rotation.x=-.25;leaf.material=i%3?leaf1:leaf2;leaf.parent=root;}const crown=B.MeshBuilder.CreateSphere('palm crown',{diameter:3.5,segments:6},scene);crown.position.y=crownY;crown.material=leaf2;crown.parent=root;}
+ else if(kind==='palm'){const crownY=22;for(let i=0;i<8;i++){const a=i*Math.PI/4;const leaf=B.MeshBuilder.CreateBox('palm frond',{width:1.2,height:.38,depth:13},scene);leaf.position.set(Math.sin(a)*4,crownY-1.7,Math.cos(a)*4);leaf.rotation.y=a;leaf.rotation.x=-.25;leaf.material=i%3?leaf1:leaf2;leaf.parent=root;
+ for(let q=0;q<7;q++){const t=.25+q*.105;addLeafCard(Math.sin(a)*4*t,crownY-1.1-t*.6,Math.cos(a)*4*t,.72,1.65,a+q*.13,-.32);}
+ }const crown=B.MeshBuilder.CreateSphere('palm crown',{diameter:3.5,segments:6},scene);crown.position.y=crownY;crown.material=leaf2;crown.parent=root;}
  else {
   // Main boughs split into secondary branches and fine outer twigs.
   for(let tier=0;tier<3;tier++){
@@ -199,6 +225,11 @@ function makeTree(kind){
     addLimb(elbow,tip,.32-tier*.045,.12);
     const fork=new B.Vector3(Math.cos(a+.48)*reach*.82,y+2.65,Math.sin(a+.48)*reach*.82);
     addLimb(elbow,fork,.22,.075);
+    // Several overlapping cards at each branch tip create a full leafy crown.
+    for(let q=0;q<7;q++){
+     const t=.58+q*.075,px=Math.cos(a)*reach*t,pz=Math.sin(a)*reach*t;
+     addLeafCard(px,y+1.55+q*.19,pz,1.25+rand()*.45,1.75+rand()*.55,a+q*1.17,(q%2?.22:-.2));
+    }
    }
   }
   for(let i=0;i<9;i++){
