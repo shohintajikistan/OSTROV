@@ -112,14 +112,38 @@ function scatter(proto,count,kind){
  }
  proto.thinInstanceSetBuffer('matrix',matrices.slice(0,n*16),16,true);proto.thinInstanceRefreshBoundingInfo();return n;
 }
-function makeRock(){const m=B.MeshBuilder.CreateIcoSphere('weathered boulder',{radius:5,subdivisions:1},scene);const p=m.getVerticesData(B.VertexBuffer.PositionKind);for(let i=0;i<p.length;i+=3){const f=.82+rand()*.32;p[i]*=f;p[i+1]*=f;p[i+2]*=f;}m.updateVerticesData(B.VertexBuffer.PositionKind,p);m.material=material('stone','#77766b');m.isVisible=true;return m;}
+function makeRock(kind='round'){
+ // Hand-shaped procedural boulders: each archetype has its own silhouette and surface breakup.
+ const m=B.MeshBuilder.CreateIcoSphere('procedural '+kind+' stone',{radius:5,subdivisions:2},scene);
+ const p=m.getVerticesData(B.VertexBuffer.PositionKind);
+ const colors=[];
+ for(let i=0;i<p.length;i+=3){
+  const x=p[i]/5,y=p[i+1]/5,z=p[i+2]/5;
+  const broad=Math.sin(x*5.7+z*3.1)*.075+Math.sin(y*8.2-x*2.4)*.045;
+  const fine=Math.sin(x*17+y*11+z*13)*.025;
+  const ridge=Math.pow(Math.max(0,Math.sin(x*3.4-y*2.7+z*4.1)),5)*.10;
+  const deform=1+broad+fine+ridge;
+  p[i]*=deform*(kind==='slab'?1.12:1);
+  p[i+1]*=deform*(kind==='slab'?.52:kind==='tall'?.78:1);
+  p[i+2]*=deform*(kind==='slab'?.88:1);
+  const shade=clamp(.78+(y*.12)+broad*1.8+fine*2, .58,1.02);
+  colors.push(shade,shade*.99,shade*.94,1);
+ }
+ m.updateVerticesData(B.VertexBuffer.PositionKind,p);
+ m.setVerticesData(B.VertexBuffer.ColorKind,colors);
+ const mat=new B.StandardMaterial('stone surface '+kind,scene);
+ mat.diffuseColor=new B.Color3(.72,.73,.69);
+ mat.specularColor=new B.Color3(.12,.13,.12);mat.specularPower=18;
+ mat.useVertexColors=true;m.material=mat;
+ m.isVisible=true;m.isPickable=false;return m;
+}
 function makeBush(){const m=B.MeshBuilder.CreateSphere('wild shrub',{diameter:8,segments:5},scene);m.scaling.y=.65;m.material=material('shrub','#426d38');m.isVisible=true;return m;}
 function makeGrass(){const m=B.MeshBuilder.CreatePlane('grass blade',{width:1.2,height:7,sideOrientation:B.Mesh.DOUBLESIDE},scene);m.position.y=3.5;m.rotation.y=.35;m.material=material('grass blade','#789447');m.isVisible=true;return m;}
 status.textContent='Выращиваем лес и высокие деревья';progress.style.width='38%';
 const broad=makeTree('broadleaf'),pine=makeTree('pine'),palm=makeTree('palm');
 let total=0;total+=scatter(broad,1700,'forest');total+=scatter(pine,900,'hill');total+=scatter(palm,420,'forest');
 const bush=makeBush();total+=scatter(bush,1700,'forest');
-const rock=makeRock();total+=scatter(rock,780,'rock');
+const rock=makeRock('round'),rockSlab=makeRock('slab'),rockTall=makeRock('tall');total+=scatter(rock,560,'rock');total+=scatter(rockSlab,330,'rock');total+=scatter(rockTall,240,'rock');
 const grass=makeGrass();total+=scatter(grass,5200,'grass');
 function box(name,w,h,d,x,y,z,mat,rot=0){const m=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.position.set(x,y,z);m.rotation.y=rot;m.material=mat;m.receiveShadows=true;return m;}
 function cylinder(name,h,diam,x,y,z,mat,rot=0){const m=B.MeshBuilder.CreateCylinder(name,{height:h,diameter:diam,tessellation:8},scene);m.position.set(x,y,z);m.rotation.z=rot;m.material=mat;return m;}
