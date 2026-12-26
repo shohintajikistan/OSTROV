@@ -59,15 +59,25 @@ function heightAt(x,z){
   const jagged=(Math.sin(x*.009+z*.006)*.035+Math.sin(x*.017-z*.013)*.018)*Math.min(1,body*2);
   return height*(body+shoulder+escarpment+knifeRidge+jagged+rough);
  };
+ // Existing distant massifs remain; two dominant high peaks now frame a deep central gorge.
  const peaks=
   mountain(-2050,-170,430,330,390)+
   mountain(-720,155,500,390,470)+
   mountain(720,-115,470,350,430)+
-  mountain(2050,145,420,310,360);
+  mountain(2050,145,420,310,360)+
+  mountain(-390,-35,430,510,790)+
+  mountain(410,55,445,500,830);
  const hills=(Math.sin(x*.0018+z*.001)*48+Math.cos(z*.0031-x*.0008)*32+noise(x,z)*48);
  const central=Math.max(0,1-r*.85);
  const rockyRidge=ridge*(65+Math.max(0,Math.sin(x*.0015+1.2))**3*95);
- const raw=16+inland*(hills+rockyRidge+peaks+central*45)-shore*17;
+ // A winding ravine cuts between the two peaks, with steep rock walls on both sides.
+ const gorgeCenter=18*Math.sin(z*.0042)+12*Math.sin(z*.011);
+ const gorgeLength=smooth(620,470,Math.abs(z));
+ const gorgeCore=Math.exp(-Math.pow((x-gorgeCenter)/92,2))*gorgeLength;
+ const gorgeShoulders=(Math.exp(-Math.pow((x-gorgeCenter-145)/62,2))+Math.exp(-Math.pow((x-gorgeCenter+145)/62,2)))*gorgeLength;
+ const gorgeCut=gorgeCore*205;
+ const gorgeRims=gorgeShoulders*105;
+ const raw=16+inland*(hills+rockyRidge+peaks+central*45+gorgeRims-gorgeCut)-shore*17;
  const beachFade=1-smooth(.91,1,r);
  return Math.max(.35,raw*beachFade);
 }
