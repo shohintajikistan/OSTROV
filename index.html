@@ -209,6 +209,31 @@ function makeTree(kind){
    s.material=i%4?leaf1:leaf2;s.parent=root;
   }
  }
+ // Dense crossed leaf/needle cards give the crown a full 3D silhouette, not a single flat cutout.
+ const cardMat1=leaf1,cardMat2=leaf2;
+ const addLeafCluster=(cx,cy,cz,spread,count,scale=1)=>{
+  for(let q=0;q<count;q++){
+   const a=rand()*Math.PI*2,rr=Math.sqrt(rand())*spread;
+   const card=B.MeshBuilder.CreatePlane('individual leaf card',{width:(.75+rand()*.75)*scale,height:(1.05+rand()*.95)*scale,sideOrientation:B.Mesh.DOUBLESIDE},scene);
+   card.position.set(cx+Math.cos(a)*rr,cy+(rand()-.5)*spread*.72,cz+Math.sin(a)*rr);
+   card.rotation.set((rand()-.5)*1.15,rand()*Math.PI*2,(rand()-.5)*1.15);
+   card.material=rand()>.28?cardMat1:cardMat2;card.parent=root;
+  }
+ };
+ if(kind==='broadleaf'){
+  for(let q=0;q<18;q++){
+   const a=q*2.399,ring=1.2+rand()*3.1;
+   addLeafCluster(Math.cos(a)*ring,9.5+rand()*5,Math.sin(a)*ring,1.65,15,.95);
+  }
+ }else if(kind==='pine'){
+  for(let tier=0;tier<5;tier++){
+   const y=6+tier*2.7,reach=5.4-tier*.55;
+   for(let k=0;k<7;k++){
+    const a=k*Math.PI*2/7+tier*.22;
+    addLeafCluster(Math.cos(a)*reach*.58,y+1.1,Math.sin(a)*reach*.58,1.35,10,.72);
+   }
+  }
+ }
  const merged=B.Mesh.MergeMeshes(root.getChildMeshes(),true,true,undefined,false,true);root.dispose();merged.name=kind+' tree';merged.isVisible=true;merged.isPickable=false;return merged;
 }
 function scatter(proto,count,kind){
