@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b2730">
+<title>OSTROV — дикий остров</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b2730;font-family:system-ui,-apple-system,Segoe UI,sans-serif}#renderCanvas{width:100%;height:100%;display:block;touch-action:none;outline:0}.hud{position:fixed;z-index:2;left:14px;top:14px;color:#f4f4e9;background:linear-gradient(135deg,#102f32dc,#0b1d25c9);border:1px solid #ffffff25;border-radius:14px;padding:11px 14px;backdrop-filter:blur(12px);box-shadow:0 8px 30px #0005;max-width:calc(100vw - 28px)}.hud strong{display:block;font-size:15px;letter-spacing:.12em}.hud span{font-size:11px;color:#c2d5cb}.help{position:fixed;z-index:2;right:14px;bottom:14px;color:#e9f2e9;background:#102b30c9;border:1px solid #ffffff25;border-radius:12px;padding:9px 12px;font-size:11px;max-width:230px;backdrop-filter:blur(10px)}#loading{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#315d52,#102a31 65%,#081a22);color:#f1f3df;text-align:center;transition:opacity .5s}#loading.hide{opacity:0;pointer-events:none}.loadbox{width:min(82vw,340px)}.loadbox b{font-size:23px;letter-spacing:.18em}.bar{height:4px;background:#ffffff24;border-radius:9px;margin-top:18px;overflow:hidden}.bar i{display:block;width:0;height:100%;background:#c4d89a;transition:width .2s}.loadbox small{display:block;margin-top:10px;color:#d0dfd0}
+</style>
+</head>
+<body>
+<canvas id="renderCanvas"></canvas>
+<div class="hud"><strong>OSTROV</strong><span>Дикий остров · 7 × 2 км · первая глава</span></div>
+<div class="help">Проводи пальцем, чтобы вращать камеру. Сведи или разведи два пальца, чтобы приблизить остров.</div>
+<div id="loading"><div class="loadbox"><b>OSTROV</b><div>Создаём природный остров…</div><div class="bar"><i id="progress"></i></div><small id="status">Поднимаем рельеф и берег</small></div></div>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script>
+(() => {
+'use strict';
+const canvas=document.getElementById('renderCanvas');
+const loading=document.getElementById('loading');
+const progress=document.getElementById('progress');
+const status=document.getElementById('status');
+if(!window.BABYLON){status.textContent='Не удалось загрузить 3D-движок. Проверь интернет.';return;}
+const B= BABYLON;
+const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,antialias:true,powerPreference:'high-performance'});
+engine.setHardwareScalingLevel(Math.min(1.5,Math.max(1,window.devicePixelRatio/1.5)));
+const scene=new B.Scene(engine);
+scene.clearColor=new B.Color4(.48,.72,.82,1);
+scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogDensity=.00013;scene.fogColor=new B.Color3(.48,.69,.75);
+const camera=new B.ArcRotateCamera('islandCamera',-Math.PI/2.25,1.12,5900,new B.Vector3(0,120,0),scene);
+camera.lowerRadiusLimit=900;camera.upperRadiusLimit=9000;camera.lowerBetaLimit=.25;camera.upperBetaLimit=1.48;camera.wheelPrecision=35;camera.panningSensibility=75;camera.attachControl(canvas,true);
+const hemi=new B.HemisphericLight('skyLight',new B.Vector3(0,1,0),scene);hemi.intensity=.82;hemi.groundColor=new B.Color3(.28,.34,.25);
+const sun=new B.DirectionalLight('sun',new B.Vector3(-.55,-1,.35),scene);sun.position=new B.Vector3(2500,4200,-1800);sun.intensity=1.35;
+const shadow=new B.ShadowGenerator(1024,sun);shadow.useBlurExponentialShadowMap=true;shadow.blurKernel=16;shadow.bias=.0005;
+const rand=(()=>{let s=918273;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};})();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+function noise(x,z){return (Math.sin(x*.0017+Math.sin(z*.0021)*1.8)+Math.sin(z*.0031-x*.0011)*.55+Math.sin(x*.0063+z*.0057)*.22)/1.77;}
+function coastRadius(x,z){const nx=x/3500,nz=z/1000;const angle=Math.atan2(nz,nx);const edge=1+.045*Math.sin(angle*5+1.2)+.027*Math.sin(angle*11-.7)+.018*Math.sin(angle*19+2);return Math.sqrt(nx*nx+nz*nz)/edge;}
+function heightAt(x,z){
+ const r=coastRadius(x,z);if(r>1)return -18;
+ const inland=smooth(.77,.96,r);const shore=smooth(.89,1,r);
+ const ridge=Math.exp(-Math.pow((z-(90*Math.sin(x*.0011)))/390,2));
+ const peaks=(Math.pow(Math.max(0,Math.sin(x*.0015+1.2)*.5+.5),3)*210)+(Math.pow(Math.max(0,Math.sin(x*.00083-1.8)*.5+.5),5)*180);
+ const hills=(Math.sin(x*.0018+z*.001)*72+Math.cos(z*.0031-x*.0008)*42+noise(x,z)*65);
+ const central= Math.max(0,1-r*.85);
+ const h=16+inland*(hills+ridge*(120+peaks)+central*75)-shore*17;
+ return Math.max(1,h);
+}
+function material(name,diffuse,rough=.9){const m=new B.StandardMaterial(name,scene);m.diffuseColor=B.Color3.FromHexString(diffuse);m.specularColor=new B.Color3(.08,.09,.07);m.specularPower=32;m.roughness=rough;return m;}
+const landMat=new B.StandardMaterial('living earth',scene);landMat.diffuseColor=new B.Color3(1,1,1);landMat.specularColor=new B.Color3(.04,.05,.04);landMat.diffuseColor=new B.Color3(.88,.92,.82);landMat.useVertexColors=true;
+const waterMat=material('clear turquoise water','#24aeb0',.28);waterMat.alpha=.88;waterMat.specularColor=new B.Color3(.55,.82,.82);
+const sea=B.MeshBuilder.CreateGround('ocean',{width:15000,height:12000,subdivisions:2},scene);sea.position.y=-7;sea.material=waterMat;sea.isPickable=false;
+function buildTerrain(){
+ const nx=260,nz=86,w=7000,d=2000,positions=[],indices=[],colors=[];
+ for(let iz=0;iz<=nz;iz++){const z=-d/2+d*iz/nz;for(let ix=0;ix<=nx;ix++){const x=-w/2+w*ix/nx;const r=coastRadius(x,z);const h=heightAt(x,z);positions.push(x,h,z);
+ const beach=1-smooth(.91,1,r);const high=smooth(145,270,h);const cliff=smooth(.25,.8,Math.abs(noise(x*1.4,z*1.4)));
+ let c;if(r>.965)c=[.72,.65,.43];else if(h<35)c=[.62,.58,.38];else if(high>.5)c=[.43,.43,.34];else c=[.24,.39,.22];
+ const mix=clamp(cliff*.18+high*.3,0,.45);c=[c[0]*(1-mix)+.42*mix,c[1]*(1-mix)+.43*mix,c[2]*(1-mix)+.39*mix];colors.push(c[0],c[1],c[2],1);
+ }}
+ for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){const a=iz*(nx+1)+ix,b=a+1,c=a+nx+1,e=c+1;const cx=-w/2+(ix+.5)*w/nx,cz=-d/2+(iz+.5)*d/nz;if(coastRadius(cx,cz)<1){indices.push(a,c,b,b,c,e);}}
+ const mesh=new B.Mesh('island terrain',scene);const vd=new B.VertexData();vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.normals=[];B.VertexData.ComputeNormals(positions,indices,vd.normals);vd.applyToMesh(mesh,true);mesh.material=landMat;mesh.receiveShadows=true;return mesh;
+}
+status.textContent='Формируем берег и горы';progress.style.width='18%';
+const terrain=buildTerrain();
+function makeTree(kind){
+ const root=new B.TransformNode('treeRoot',scene);
+ const bark=material('bark '+kind,'#66503a');const leaf1=material('foliage '+kind,kind==='pine'?'#315b38':kind==='palm'?'#477b42':'#356b3c');const leaf2=material('foliage light '+kind,kind==='pine'?'#426d43':kind==='palm'?'#66964b':'#56864a');
+ const trunk=B.MeshBuilder.CreateCylinder('trunk',{height:kind==='pine'?18:kind==='palm'?23:15,diameterTop:kind==='palm'?1.1:1.8,diameterBottom:kind==='palm'?2.4:3.1,tessellation:7},scene);trunk.position.y=kind==='pine'?9:kind==='palm'?11.5:7.5;trunk.material=bark;trunk.parent=root;
+ if(kind==='pine'){for(let i=0;i<4;i++){const c=B.MeshBuilder.CreateCylinder('pine crown',{height:11-i*1.1,diameterTop:0,diameterBottom:10-i*1.5,tessellation:7},scene);c.position.y=8+i*3.3;c.material=i%2?leaf2:leaf1;c.parent=root;}}
+ else if(kind==='palm'){const crownY=22;for(let i=0;i<8;i++){const a=i*Math.PI/4;const leaf=B.MeshBuilder.CreateBox('palm frond',{width:1.2,height:.38,depth:13},scene);leaf.position.set(Math.sin(a)*4,crownY-1.7,Math.cos(a)*4);leaf.rotation.y=a;leaf.rotation.x=-.25;leaf.material=i%3?leaf1:leaf2;leaf.parent=root;}const crown=B.MeshBuilder.CreateSphere('palm crown',{diameter:3.5,segments:6},scene);crown.position.y=crownY;crown.material=leaf2;crown.parent=root;}
+ else {for(let i=0;i<5;i++){const s=B.MeshBuilder.CreateSphere('leaf crown',{diameter:9+rand()*3,segments:6},scene);s.position.set((rand()-.5)*5,11+rand()*4,(rand()-.5)*5);s.scaling.y=.8+rand()*.35;s.material=i%3?leaf1:leaf2;s.parent=root;}}
+ const merged=B.Mesh.MergeMeshes(root.getChildMeshes(),true,true,undefined,false,true);root.dispose();merged.name=kind+' tree';merged.isVisible=false;merged.isPickable=false;return merged;
+}
+function scatter(proto,count,kind){
+ const matrices=new Float32Array(count*16);let n=0;
+ for(let i=0;i<count*3&&n<count;i++){const x=(rand()-.5)*6800,z=(rand()-.5)*1900,r=coastRadius(x,z);if(r>.94)continue;const y=heightAt(x,z);if(y<12)continue;
+ if(kind==='forest'&&rand()>.76)continue;if(kind==='hill'&&y<105&&rand()>.45)continue;
+ const scale=kind==='grass'?.65+rand()*1.1:kind==='rock'?.65+rand()*2.1:.72+rand()*1.05;
+ const matrix=B.Matrix.Compose(new B.Vector3(scale*(kind==='tree'?.8+rand()*.5:1),scale,scale),B.Quaternion.RotationYawPitchRoll(rand()*Math.PI*2,(rand()-.5)*.12,(rand()-.5)*.12),new B.Vector3(x,y,z));
+ matrix.copyToArray(matrices,n*16);n++;
+ }
+ proto.thinInstanceSetBuffer('matrix',matrices.slice(0,n*16),16,true);proto.thinInstanceRefreshBoundingInfo();return n;
+}
+function makeRock(){const m=B.MeshBuilder.CreateIcoSphere('weathered boulder',{radius:5,subdivisions:1},scene);const p=m.getVerticesData(B.VertexBuffer.PositionKind);for(let i=0;i<p.length;i+=3){const f=.82+rand()*.32;p[i]*=f;p[i+1]*=f;p[i+2]*=f;}m.updateVerticesData(B.VertexBuffer.PositionKind,p);m.material=material('stone','#77766b');m.isVisible=false;return m;}
+function makeBush(){const m=B.MeshBuilder.CreateSphere('wild shrub',{diameter:8,segments:5},scene);m.scaling.y=.65;m.material=material('shrub','#426d38');m.isVisible=false;return m;}
+function makeGrass(){const m=B.MeshBuilder.CreatePlane('grass blade',{width:1.2,height:7,sideOrientation:B.Mesh.DOUBLESIDE},scene);m.position.y=3.5;m.rotation.y=.35;m.material=material('grass blade','#789447');m.isVisible=false;return m;}
+status.textContent='Выращиваем лес и высокие деревья';progress.style.width='38%';
+const broad=makeTree('broadleaf'),pine=makeTree('pine'),palm=makeTree('palm');
+let total=0;total+=scatter(broad,1700,'forest');total+=scatter(pine,900,'hill');total+=scatter(palm,420,'forest');
+const bush=makeBush();total+=scatter(bush,1700,'forest');
+const rock=makeRock();total+=scatter(rock,780,'rock');
+const grass=makeGrass();total+=scatter(grass,5200,'grass');
+function box(name,w,h,d,x,y,z,mat,rot=0){const m=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.position.set(x,y,z);m.rotation.y=rot;m.material=mat;m.receiveShadows=true;return m;}
+function cylinder(name,h,diam,x,y,z,mat,rot=0){const m=B.MeshBuilder.CreateCylinder(name,{height:h,diameter:diam,tessellation:8},scene);m.position.set(x,y,z);m.rotation.z=rot;m.material=mat;return m;}
+function buildWreck(){
+ const x=-2450,z=690,y=heightAt(x,z)+2;const wood=material('shipwreck dark timber','#4c3829');const faded=material('salt-worn timber','#80664a');const metal=material('rusted iron','#514b3c');
+ // Broken, open hull with uneven ribs and missing planks.
+ for(let i=0;i<9;i++){const a=-3.1+i*.39;const px=x+Math.sin(a)*22,pz=z+Math.cos(a)*11;const plank=box('broken hull plank',38,3.4,5,px,y+2+(i%3)*1.5,pz, i%2?wood:faded,a*.18);plank.rotation.z=(i%2?-.08:.12);}
+ for(let side of [-1,1])for(let i=0;i<6;i++){const px=x+(i-2.5)*12;const rib=box('exposed ship rib',4,24,4,px,y+12,z+side*13,wood,side*.4);rib.rotation.x=side*.18;}
+ const mast=cylinder('fallen mast',100,5,x+35,y+4,z+30,wood,.9);mast.rotation.x=.15;
+ box('torn sail',48,2,31,x+65,y+24,z+42,faded,.5).rotation.z=.22;
+ for(let i=0;i<5;i++){const px=x-65+rand()*110,pz=z-40+rand()*85;box('scattered wreck plank',30+rand()*25,3,5,px,y+1,pz,i%2?wood:faded,rand()*2);}
+ for(let i=0;i<3;i++){const b=B.MeshBuilder.CreateCylinder('old barrel',{height:17,diameter:12,tessellation:9},scene);b.position.set(x-60+i*24,y+8,z-55);b.rotation.z=.2;b.material=faded;}
+ for(let i=0;i<2;i++){const c=B.MeshBuilder.CreateBox('cargo crate',{size:19},scene);c.position.set(x+75+i*24,y+10,z-20);c.rotation.y=.3;c.material=wood;}
+}
+status.textContent='Оставляем следы кораблекрушения на берегу';progress.style.width='78%';
+buildWreck();
+// Small surf ribbons along the irregular shoreline: broken pale foam patches, not a perfect ring.
+const foamMat=material('shore foam','#e8eee0');foamMat.alpha=.66;
+for(let i=0;i<160;i++){const a=rand()*Math.PI*2;const edge=1+.045*Math.sin(a*5+1.2)+.027*Math.sin(a*11-.7);const x=Math.cos(a)*3500*edge,z=Math.sin(a)*1000*edge;const f=B.MeshBuilder.CreateDisc('shore foam',{radius:7+rand()*16,tessellation:7},scene);f.rotation.x=Math.PI/2;f.rotation.z=rand()*Math.PI;f.position.set(x,-1.2,z);f.scaling.x=1.8+rand()*2;f.material=foamMat;f.isPickable=false;}
+shadow.addShadowCaster(terrain);
+camera.setTarget(new B.Vector3(-150,90,0));
+progress.style.width='100%';status.textContent='Остров готов к исследованию';
+setTimeout(()=>loading.classList.add('hide'),500);
+engine.runRenderLoop(()=>scene.render());
+window.addEventListener('resize',()=>engine.resize());
+})();
+</script>
+</body>
+</html>
