@@ -42,11 +42,26 @@ function coastRadius(x,z){const nx=x/3500,nz=z/1000;const angle=Math.atan2(nz,nx
 function heightAt(x,z){
  const r=coastRadius(x,z);if(r>1)return -18;
  const inland=smooth(.77,.96,r);const shore=smooth(.89,1,r);
- const ridge=Math.exp(-Math.pow((z-(90*Math.sin(x*.0011)))/390,2));
- const peaks=(Math.pow(Math.max(0,Math.sin(x*.0015+1.2)*.5+.5),3)*210)+(Math.pow(Math.max(0,Math.sin(x*.00083-1.8)*.5+.5),5)*180);
- const hills=(Math.sin(x*.0018+z*.001)*72+Math.cos(z*.0031-x*.0008)*42+noise(x,z)*65);
- const central= Math.max(0,1-r*.85);
- const raw=16+inland*(hills+ridge*(120+peaks)+central*75)-shore*17;
+ // Four distinct mountain massifs arranged along the island's inland spine.
+ const spine=90*Math.sin(x*.0011);
+ const ridge=Math.exp(-Math.pow((z-spine)/420,2));
+ const mountain=(cx,cz,rx,rz,height)=>{
+  const dx=(x-cx)/rx,dz=(z-cz)/rz;
+  const dist=Math.sqrt(dx*dx+dz*dz);
+  const body=Math.exp(-dist*dist*1.45);
+  const shoulder=Math.exp(-Math.pow((dist-.72)/.22,2))*.16;
+  const jagged=(Math.sin(x*.009+z*.006)*.035+Math.sin(x*.017-z*.013)*.018)*Math.min(1,body*2);
+  return height*(body+shoulder+jagged);
+ };
+ const peaks=
+  mountain(-2050,-170,430,330,390)+
+  mountain(-720,155,500,390,470)+
+  mountain(720,-115,470,350,430)+
+  mountain(2050,145,420,310,360);
+ const hills=(Math.sin(x*.0018+z*.001)*48+Math.cos(z*.0031-x*.0008)*32+noise(x,z)*48);
+ const central=Math.max(0,1-r*.85);
+ const rockyRidge=ridge*(65+Math.max(0,Math.sin(x*.0015+1.2))**3*95);
+ const raw=16+inland*(hills+rockyRidge+peaks+central*45)-shore*17;
  const beachFade=1-smooth(.91,1,r);
  return Math.max(.35,raw*beachFade);
 }
