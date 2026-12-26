@@ -49,9 +49,15 @@ function heightAt(x,z){
   const dx=(x-cx)/rx,dz=(z-cz)/rz;
   const dist=Math.sqrt(dx*dx+dz*dz);
   const body=Math.exp(-dist*dist*1.45);
-  const shoulder=Math.exp(-Math.pow((dist-.72)/.22,2))*.16;
+  // Steeper broken escarpments around each massif and narrow knife-edge ridgelines.
+  const shoulder=Math.exp(-Math.pow((dist-.76)/.105,2))*.23;
+  const escarpment=Math.exp(-Math.pow((dist-.91)/.045,2))*.075;
+  const spineZ=cz+Math.sin((x-cx)*.006)*rz*.19;
+  const spineDist=Math.abs(z-spineZ)/Math.max(1,rz);
+  const knifeRidge=Math.exp(-Math.pow(spineDist/.105,2))*Math.exp(-Math.pow((x-cx)/(rx*.88),4))*.19;
+  const rough=(Math.sin(x*.018+z*.013)*.026+Math.sin(x*.037-z*.029)*.014+Math.sin(x*.071+z*.053)*.006)*Math.min(1,body*2.2);
   const jagged=(Math.sin(x*.009+z*.006)*.035+Math.sin(x*.017-z*.013)*.018)*Math.min(1,body*2);
-  return height*(body+shoulder+jagged);
+  return height*(body+shoulder+escarpment+knifeRidge+jagged+rough);
  };
  const peaks=
   mountain(-2050,-170,430,330,390)+
@@ -93,11 +99,23 @@ landMat.diffuseTexture=makeGrassGroundTexture();
 const waterMat=material('clear turquoise water','#24aeb0',.28);waterMat.alpha=.88;waterMat.specularColor=new B.Color3(.55,.82,.82);
 const sea=B.MeshBuilder.CreateGround('ocean',{width:15000,height:12000,subdivisions:2},scene);sea.position.y=-7;sea.material=waterMat;sea.isPickable=false;
 function buildTerrain(){
- const nx=260,nz=86,w=7000,d=2000,positions=[],indices=[],colors=[],uvs=[];
+ const nx=320,nz=104,w=7000,d=2000,positions=[],indices=[],colors=[],uvs=[];
  for(let iz=0;iz<=nz;iz++){const z=-d/2+d*iz/nz;for(let ix=0;ix<=nx;ix++){const x=-w/2+w*ix/nx;const r=coastRadius(x,z);const h=heightAt(x,z);positions.push(x,h,z);uvs.push(x/180,z/180);
- const beach=1-smooth(.91,1,r);const high=smooth(145,270,h);const cliff=smooth(.25,.8,Math.abs(noise(x*1.4,z*1.4)));
- let c;if(r>.965)c=[.72,.65,.43];else if(h<35)c=[.62,.58,.38];else if(high>.5)c=[.43,.43,.34];else c=[.24,.39,.22];
- const mix=clamp(cliff*.18+high*.3,0,.45);c=[c[0]*(1-mix)+.42*mix,c[1]*(1-mix)+.43*mix,c[2]*(1-mix)+.39*mix];colors.push(c[0],c[1],c[2],1);
+ const high=smooth(105,235,h);
+ const slope=(Math.abs(heightAt(x+18,z)-heightAt(x-18,z))+Math.abs(heightAt(x,z+18)-heightAt(x,z-18)))/36;
+ const cliff=smooth(.48,1.45,slope);
+ const strata=(Math.sin(x*.031+Math.sin(z*.019)*2.4)+Math.sin(z*.047-x*.013)*.55+Math.sin(x*.083+z*.071)*.22)*.035;
+ const fleck=(Math.sin(x*.17+z*.11)*Math.sin(z*.19-x*.09))*.025;
+ let c;
+ if(r>.965)c=[.72,.65,.43];
+ else if(h<35)c=[.62,.58,.38];
+ else if(high>.35){
+  const base=cliff>.48?[.34,.34,.32]:[.48,.47,.40];
+  c=[base[0]+strata+fleck,base[1]+strata*.94+fleck*.8,base[2]+strata*.72+fleck*.65];
+ }else c=[.24,.39,.22];
+ const rockBlend=clamp(high*.78+cliff*.58,0,.92);
+ c=[c[0]*(1-rockBlend)+.39*rockBlend,c[1]*(1-rockBlend)+.40*rockBlend,c[2]*(1-rockBlend)+.40*rockBlend];
+ colors.push(c[0],c[1],c[2],1);
  }}
  for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){const a=iz*(nx+1)+ix,b=a+1,c=a+nx+1,e=c+1;const cx=-w/2+(ix+.5)*w/nx,cz=-d/2+(iz+.5)*d/nz;if(coastRadius(cx,cz)<1){indices.push(a,c,b,b,c,e);}}
  const mesh=new B.Mesh('island terrain',scene);const vd=new B.VertexData();vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.uvs=uvs;vd.normals=[];B.VertexData.ComputeNormals(positions,indices,vd.normals);vd.applyToMesh(mesh,true);mesh.material=landMat;mesh.receiveShadows=true;return mesh;
