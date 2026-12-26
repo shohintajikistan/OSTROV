@@ -52,17 +52,40 @@ function heightAt(x,z){
 }
 function material(name,diffuse,rough=.9){const m=new B.StandardMaterial(name,scene);m.diffuseColor=B.Color3.FromHexString(diffuse);m.specularColor=new B.Color3(.08,.09,.07);m.specularPower=32;m.roughness=rough;return m;}
 const landMat=new B.StandardMaterial('living earth',scene);landMat.diffuseColor=new B.Color3(1,1,1);landMat.specularColor=new B.Color3(.04,.05,.04);landMat.diffuseColor=new B.Color3(.88,.92,.82);landMat.useVertexColors=true;
+// Procedural grass/soil albedo: seamless mottled earth with tiny blades and clover-like flecks.
+function makeGrassGroundTexture(){
+ const size=512,tex=new B.DynamicTexture('procedural meadow ground',{width:size,height:size},scene,false);
+ const ctx=tex.getContext(),img=ctx.createImageData(size,size);
+ let seed=74129;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=(y*size+x)*4,wave=Math.sin(x*.075+Math.sin(y*.043)*2.2)*3+Math.sin(y*.11-x*.037)*2,n=(rnd()-.5)*25+wave;
+  img.data[i]=207+n;img.data[i+1]=211+n;img.data[i+2]=177+n*.8;img.data[i+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ for(let i=0;i<5200;i++){
+  const x=rnd()*size,y=rnd()*size,len=2+rnd()*8;
+  ctx.strokeStyle=rnd()>.5?'rgba(65,104,48,.38)':'rgba(111,133,65,.32)';
+  ctx.lineWidth=.6+rnd()*.8;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x-2+rnd()*4,y-len*.55,x-3+rnd()*6,y-len);ctx.stroke();
+ }
+ for(let i=0;i<700;i++){
+  const x=rnd()*size,y=rnd()*size;ctx.fillStyle=rnd()>.5?'rgba(115,137,68,.38)':'rgba(155,148,91,.3)';
+  ctx.beginPath();ctx.arc(x,y,.6+rnd()*1.3,0,Math.PI*2);ctx.fill();
+ }
+ tex.update(false);tex.wrapU=B.Texture.WRAP_ADDRESSMODE;tex.wrapV=B.Texture.WRAP_ADDRESSMODE;
+ tex.anisotropicFilteringLevel=4;return tex;
+}
+landMat.diffuseTexture=makeGrassGroundTexture();
 const waterMat=material('clear turquoise water','#24aeb0',.28);waterMat.alpha=.88;waterMat.specularColor=new B.Color3(.55,.82,.82);
 const sea=B.MeshBuilder.CreateGround('ocean',{width:15000,height:12000,subdivisions:2},scene);sea.position.y=-7;sea.material=waterMat;sea.isPickable=false;
 function buildTerrain(){
- const nx=260,nz=86,w=7000,d=2000,positions=[],indices=[],colors=[];
- for(let iz=0;iz<=nz;iz++){const z=-d/2+d*iz/nz;for(let ix=0;ix<=nx;ix++){const x=-w/2+w*ix/nx;const r=coastRadius(x,z);const h=heightAt(x,z);positions.push(x,h,z);
+ const nx=260,nz=86,w=7000,d=2000,positions=[],indices=[],colors=[],uvs=[];
+ for(let iz=0;iz<=nz;iz++){const z=-d/2+d*iz/nz;for(let ix=0;ix<=nx;ix++){const x=-w/2+w*ix/nx;const r=coastRadius(x,z);const h=heightAt(x,z);positions.push(x,h,z);uvs.push(x/180,z/180);
  const beach=1-smooth(.91,1,r);const high=smooth(145,270,h);const cliff=smooth(.25,.8,Math.abs(noise(x*1.4,z*1.4)));
  let c;if(r>.965)c=[.72,.65,.43];else if(h<35)c=[.62,.58,.38];else if(high>.5)c=[.43,.43,.34];else c=[.24,.39,.22];
  const mix=clamp(cliff*.18+high*.3,0,.45);c=[c[0]*(1-mix)+.42*mix,c[1]*(1-mix)+.43*mix,c[2]*(1-mix)+.39*mix];colors.push(c[0],c[1],c[2],1);
  }}
  for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){const a=iz*(nx+1)+ix,b=a+1,c=a+nx+1,e=c+1;const cx=-w/2+(ix+.5)*w/nx,cz=-d/2+(iz+.5)*d/nz;if(coastRadius(cx,cz)<1){indices.push(a,c,b,b,c,e);}}
- const mesh=new B.Mesh('island terrain',scene);const vd=new B.VertexData();vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.normals=[];B.VertexData.ComputeNormals(positions,indices,vd.normals);vd.applyToMesh(mesh,true);mesh.material=landMat;mesh.receiveShadows=true;return mesh;
+ const mesh=new B.Mesh('island terrain',scene);const vd=new B.VertexData();vd.positions=positions;vd.indices=indices;vd.colors=colors;vd.uvs=uvs;vd.normals=[];B.VertexData.ComputeNormals(positions,indices,vd.normals);vd.applyToMesh(mesh,true);mesh.material=landMat;mesh.receiveShadows=true;return mesh;
 }
 status.textContent='Формируем берег и горы';progress.style.width='18%';
 const terrain=buildTerrain();
